@@ -5,6 +5,7 @@ langchain
 langchain-anthropic
 pydantic
 pydantic-settings
+mcp
 python-dotenv
 websockets
 pytest

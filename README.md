@@ -12,6 +12,7 @@ The shipped example config evaluates brand names for [Spectrum Hire](https://spe
 
 - **Backend:** Python 3.10+, FastAPI (asynchronous streaming via WebSockets)
 - **Agent Orchestration:** LangGraph, LangChain
+- **Tool Exposure:** MCP (Model Context Protocol) — the simulation engine is also callable as an MCP tool, not just over REST+WebSocket
 - **Observability & Tracing:** LangSmith
 - **Frontend:** Node.js, React (functional components, custom hooks for handling live token streams)
 
@@ -96,6 +97,21 @@ A `SimulationConfig` is just:
 - `personas` — 1 to **5** ICPs (Ideal Customer Profiles), each with a `name`, `description`, and a `weight`. Weights don't need to sum to 1 or 100 — they're auto-normalized (e.g. `45/35/20` → `0.45/0.35/0.20`), and a `config-normalized` event reports the conversion.
 
 The "Load hiring-tool example" button in the UI (or `GET /api/examples/hiring-tool`) loads the shipped Spectrum Hire scenario so you can see a full run without writing a config by hand.
+
+---
+
+## 🔌 MCP Support
+
+The simulation engine is exposed as an [MCP](https://modelcontextprotocol.io) server, mounted on the same FastAPI app at `/mcp`, alongside — not instead of — the REST+WebSocket API. Any MCP-aware client (Claude Code, Claude Desktop, etc.) can point at `http://127.0.0.1:8000/mcp` and get two tools:
+
+- **`run_simulation(config)`** — takes a `SimulationConfig` and blocks until the full three-phase debate finishes, returning the scorecard, its markdown table, and the full turn-by-turn transcript. Progress (phase start/complete, and each persona turn) is reported via MCP progress notifications as the run proceeds.
+- **`get_hiring_tool_example()`** — returns the shipped Spectrum Hire example config, ready to hand straight to `run_simulation`.
+
+This reuses the exact same graph as the REST+WebSocket path (`app/services/simulation_runner.py` is the shared seam) — nothing about the Planner/Executor/Critic logic differs between the two; only how progress is reported does (MCP progress notifications vs. WebSocket events).
+
+**Two things to know:**
+- An MCP tool call is a single request/response, not a stream — `run_simulation` blocks for the whole run (seconds to a couple of minutes depending on config size and model). For a live, token-by-token view, use the WebSocket API instead.
+- The MCP SDK's default DNS-rebinding protection only allows the `Host` header to match `127.0.0.1` (the value passed to `streamable_http_app()`) — connect to `http://127.0.0.1:8000/mcp`, not `http://localhost:8000/mcp`, or pass `transport_security` in `app/mcp_server.py` if you need a different host.
 
 ---
 

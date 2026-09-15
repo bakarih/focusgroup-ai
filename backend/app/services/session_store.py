@@ -3,6 +3,7 @@ import uuid
 
 from app.models.simulation_config import SimulationConfig
 from app.models.state import SimulationState
+from app.services.simulation_runner import run_to_completion
 
 
 class SessionRecord:
@@ -56,16 +57,9 @@ def create_session(config: SimulationConfig) -> SessionRecord:
 
 
 async def run_simulation_task(record: SessionRecord) -> None:
-    from app.graph.build_graph import build_graph
-
     await record.emit({"type": "session-status", "status": "planning"})
     try:
-        graph = build_graph()
-        final_state = await graph.ainvoke(
-            record.state,
-            config={"configurable": {"emit": record.emit}},
-        )
-        record.state = final_state
+        record.state = await run_to_completion(record.state, record.emit)
     except Exception as exc:  # noqa: BLE001 - surface any failure to the client
         record.state["status"] = "error"
         record.state["error"] = str(exc)

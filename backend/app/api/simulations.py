@@ -1,14 +1,10 @@
-import json
-from pathlib import Path
-
 from fastapi import APIRouter, HTTPException
 
+from app.examples import load_hiring_tool_example
 from app.models.simulation_config import SimulationConfig
 from app.services.session_store import create_session, get_session
 
 router = APIRouter()
-
-EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
 
 
 @router.post("/api/simulations")
@@ -31,5 +27,4 @@ async def get_simulation(session_id: str) -> dict:
 
 @router.get("/api/examples/hiring-tool")
 async def get_hiring_tool_example() -> dict:
-    path = EXAMPLES_DIR / "hiring_tool_config.json"
-    return json.loads(path.read_text())
+    return load_hiring_tool_example()

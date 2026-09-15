@@ -1,9 +1,21 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import simulations, websocket
+from app.mcp_server import mcp_server
 
-app = FastAPI(title="FocusGroup.AI")
+mcp_asgi_app = mcp_server.streamable_http_app(streamable_http_path="/")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with mcp_server.session_manager.run():
+        yield
+
+
+app = FastAPI(title="FocusGroup.AI", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -14,3 +26,4 @@ app.add_middleware(
 
 app.include_router(simulations.router)
 app.include_router(websocket.router)
+app.mount("/mcp", mcp_asgi_app)
