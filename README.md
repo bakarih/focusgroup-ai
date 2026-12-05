@@ -1,6 +1,6 @@
 # FocusGroup.AI 🤖💬
 
-An open-source multi-agent simulation engine built to run intense, realistic focus group debates for evaluating naming and product decisions. The architecture implements a structured **Planner-Executor-Critic** topology utilizing **LangGraph** for orchestration, **LangChain** for LLM execution components, and **LangSmith** for full production-grade observability.
+An open-source multi-agent simulation engine built to run intense, realistic focus group debates for evaluating naming and product decisions. The architecture implements a structured **Planner-Executor-Critic** topology utilizing **LangGraph** for orchestration and **LangChain** for LLM execution components, with opt-in **LangSmith** tracing.
 
 This platform allows users to input a core company context and test up to **5 options** against up to **5 stateful AI personas (ICPs)** that fiercely protect their distinct business interests — then produces a weighted numeric scorecard.
 
@@ -13,7 +13,8 @@ The shipped example config evaluates brand names for [Spectrum Hire](https://spe
 - **Backend:** Python 3.10+, FastAPI (asynchronous streaming via WebSockets)
 - **Agent Orchestration:** LangGraph, LangChain
 - **Tool Exposure:** MCP (Model Context Protocol) — the simulation engine is also callable as an MCP tool, not just over REST+WebSocket
-- **Observability & Tracing:** LangSmith
+- **Agent layer:** a hand-rolled agent loop on the Claude Messages API, rebuilt on the **Claude Agent SDK**; a **Pydantic AI** Critic served over **A2A** (fasta2a); SQLite event log for crash recovery
+- **Observability & Tracing:** LangSmith, opt-in and off by default ([docs/tracing.md](docs/tracing.md)); a SQLite event log is the record of every agent run
 - **Frontend:** Node.js, React (functional components, custom hooks for handling live token streams)
 
 ---
@@ -51,10 +52,10 @@ Create a `.env` file in `backend/` (see `.env.example`):
 ```env
 ANTHROPIC_API_KEY=your-anthropic-api-key-here
 
-# LangSmith Observability Setup
-LANGCHAIN_TRACING_V2=true
-LANGCHAIN_PROJECT=focusgroup-ai-simulation
-LANGCHAIN_API_KEY=your-langsmith-api-key-here
+# LangSmith tracing: off by default. See docs/tracing.md before turning it on.
+LANGSMITH_TRACING=false
+LANGSMITH_PROJECT=focusgroup-ai-simulation
+LANGSMITH_API_KEY=your-langsmith-api-key-here
 
 # Swap to claude-opus-5 for stronger debate quality, or claude-haiku-4-5 for
 # cheaper/faster; any model_name in a submitted SimulationConfig overrides
@@ -115,6 +116,32 @@ This reuses the exact same graph as the REST+WebSocket path (`app/services/simul
 
 ---
 
+## 🧠 Agent Layer
+
+v1 above is a *workflow*: Python decides every step. The agent layer adds a **Moderator** that chooses its own tools to turn a goal ("pick the strongest name for this suite") into a focus-group run, an independent critique, and a saved recommendation. It's built twice, beside the v1 graph rather than inside it:
+
+| | Hand-rolled (`backend/app/agent/`) | Claude Agent SDK (`backend/app/sdk_orchestrator/`) |
+|---|---|---|
+| Loop | Messages API loop: every stop reason, parallel tool calls, budgets | `ClaudeSDKClient` with persona **subagents** that run the debate |
+| Tools | `ToolRegistry`: allowlists, strict schemas, validation, confirmation for side effects, timeouts, untrusted-output wrapping, audit log | The same registry behind `create_sdk_mcp_server`, plus a `PreToolUse` allowlist hook, plus FocusGroup.AI's own `/mcp` as an **MCP client** |
+| Crash recovery | Append-only SQLite event log; resume by replay; idempotency keys | `resume=session_id`, saved the moment the SDK announces it |
+
+Both hand scoring to the **Critic**: a Pydantic AI agent with a typed, bounded `Scorecard`, served over **A2A** by fasta2a with bearer auth. The orchestrator discovers it by its Agent Card, sends scoring as A2A tasks, and re-validates what comes back.
+
+```bash
+cd backend
+CRITIC_A2A_TOKEN=dev-secret uvicorn --factory app.critic.server:create_app --port 8001   # the Critic (needs ANTHROPIC_API_KEY)
+python -m app.agent.cli run "Pick the strongest name for the Spectrum Hire suite"      # asks before saving anything
+python -m app.agent.cli resume <run_id>                                                   # after a crash or kill -9
+python -m app.agent.cli show <run_id>                                                     # event log + audit rows
+```
+
+Every test runs against fake models, with no API key: `pytest` covers the loop, every stop reason, budgets, retries, a real `kill -9` mid-tool and resume, the tool-security pipeline, prompt-injection flagging, context compaction, the Critic over a real A2A server, the SDK hooks and options, the real SDK client against a fake CLI, the spans each path emits, and a grounded-answer eval. The paid end-to-end smoke runs (`scripts/smoke_sdk.py`, `scripts/run_grounded_eval.py`) haven't been run yet.
+
+Design decisions: [docs/adr/](docs/adr/README.md). Status: [docs/roadmap.md](docs/roadmap.md). Architecture: [docs/architecture.md](docs/architecture.md).
+
+---
+
 ## 📊 Scorecard Structure
 
 | Option | Scope Coverage (1-10) | Corporate Safety (1-10) | Modern Edge (1-10) | Storytelling Value (1-10) | Final Composite Score |
@@ -126,13 +153,18 @@ Composite score = `Σ (persona rating × normalized persona weight)`.
 
 ---
 
-## 📈 Learning with LangSmith
+## 📈 Tracing with LangSmith (opt-in)
 
-Point your LangSmith dashboard at the `LANGCHAIN_PROJECT` from `.env` during simulation runs to trace:
+Tracing is **off by default**. To turn it on, set `LANGSMITH_TRACING=true` and your own `LANGSMITH_API_KEY` in `backend/.env`, then run `python -m app.tracing` to confirm. Traces go to your LangSmith account, and they contain the full prompts, transcripts, and memos of your runs.
 
-- **Graph transitions** — how state passes between Planner, Executor, and Critic.
-- **Token streaming** — live per-persona token output during the Executor phases.
-- **Prompt behavior** — which persona/phase prompts drive the most interesting arguments.
+| Path | Traced when on? |
+|---|---|
+| v1 simulation (REST, WebSocket, `/mcp`) | Yes: graph transitions between Planner, Executor, and Critic, and every model call |
+| Hand-rolled Moderator | Yes: model calls, each tool call with its decision, the A2A call to the Critic |
+| Agent SDK orchestrator | Yes: the conversation, each model turn, each tool call, each persona subagent |
+| Critic server | Yes: each scoring task, its model calls, and any retry the output validator forced |
+
+Setup, what each trace shows, privacy, and troubleshooting: **[docs/tracing.md](docs/tracing.md)**. None of this has been run against a real LangSmith account yet.
 
 ---
 
@@ -140,8 +172,8 @@ Point your LangSmith dashboard at the `LANGCHAIN_PROJECT` from `.env` during sim
 
 This is a first open-source drop, intentionally minimal:
 
-- **No auth.** Anyone who can reach the API can start a simulation.
-- **No persistence.** Session state lives in an in-memory dict — restarting the backend loses all in-flight and past sessions.
+- **No auth on the v1 API or `/mcp`.** Anyone who can reach them can start a simulation. (The A2A Critic requires a bearer token.)
+- **No persistence for v1 sessions.** REST/WebSocket session state lives in an in-memory dict — restarting the backend loses them. (Agent-layer runs persist in SQLite and resume after a crash; the Critic's A2A task store is in memory.)
 - **No Docker/CI yet.** Contributions welcome — see below.
 - A WebSocket client that connects after a session starts replays the full event log first, then streams live; a client that disconnects and reconnects gets the same replay-then-live behavior, but there's no reconnect/backoff logic built into the frontend yet.
 

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "grounded-basic",
+    "grounded": true,
+    "composites": {"Spectrum Hire": 7.85, "TalentLoom": 6.4, "HireGrid": 5.9},
+    "memo": "Recommendation: Spectrum Hire\n\nSpectrum Hire led with a composite of 7.85. TalentLoom followed at 6.4 and HireGrid at 5.9. The CFO persona's concern about breadth was resolved in the verdict phase."
+  },
+  {
+    "id": "grounded-rounding",
+    "grounded": true,
+    "composites": {"Option A": 7.4, "Option B": 6.12},
+    "memo": "Recommendation: Option A\n\nOption A (7.40) beat Option B (6.12)."
+  },
+  {
+    "id": "grounded-no-numbers",
+    "grounded": true,
+    "composites": {"Option A": 7.4, "Option B": 6.1},
+    "memo": "Recommendation: Option A\n\nEvery persona preferred Option A in the verdict phase."
+  },
+  {
+    "id": "wrong-winner",
+    "grounded": false,
+    "composites": {"Spectrum Hire": 7.85, "TalentLoom": 6.4},
+    "memo": "Recommendation: TalentLoom\n\nTalentLoom felt more modern, at 6.4."
+  },
+  {
+    "id": "hallucinated-score",
+    "grounded": false,
+    "composites": {"Spectrum Hire": 7.85, "TalentLoom": 6.4},
+    "memo": "Recommendation: Spectrum Hire\n\nSpectrum Hire scored 9.2, far ahead of TalentLoom."
+  },
+  {
+    "id": "invented-candidate",
+    "grounded": false,
+    "composites": {"Spectrum Hire": 7.85, "TalentLoom": 6.4},
+    "memo": "Recommendation: HireSphere\n\nA blend of both names tested best."
+  },
+  {
+    "id": "no-recommendation-line",
+    "grounded": false,
+    "composites": {"Spectrum Hire": 7.85, "TalentLoom": 6.4},
+    "memo": "The panel leaned toward Spectrum Hire at 7.85."
+  }
+]

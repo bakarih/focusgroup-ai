@@ -14,3 +14,7 @@ frontend/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Agent layer runtime state
+backend/data/
+backend/reports/

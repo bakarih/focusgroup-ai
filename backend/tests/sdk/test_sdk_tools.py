@@ -1,0 +1,93 @@
+import json
+
+import pytest
+
+from app.agent.store import EventStore
+from app.critic.scorecard import CritiqueRequest, Scorecard
+from app.sdk_orchestrator.hooks import CallLedger
+from app.sdk_orchestrator.tools import build_local_tools
+from tests.critic.helpers import scorecard_args
+
+PANEL = {
+    "company_context": "Test Co",
+    "framework_description": "names",
+    "candidates": ["Option A", "Option B"],
+    "personas": [
+        {"id": "cfo", "name": "The CFO", "description": "cost", "weight": 60},
+        {"id": "eng", "name": "The Engineer", "description": "craft", "weight": 40},
+    ],
+}
+
+
+class FakeCritic:
+    def __init__(self):
+        self.requests = []
+
+    async def score(self, request: CritiqueRequest) -> Scorecard:
+        self.requests.append(request)
+        return Scorecard.model_validate(scorecard_args(request.candidates, request.persona_ids))
+
+
+async def approve(name, args):
+    return True
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = EventStore(tmp_path / "a.db")
+    yield s
+    s.close()
+
+
+def tools_by_name(store, run_id, tmp_path, critic=None):
+    tools = build_local_tools(
+        store=store, run_id=run_id, ledger=CallLedger(), critic=critic,
+        reports_dir=tmp_path / "reports", confirm=approve,
+    )
+    return {t.name: t for t in tools}
+
+
+def _text(result):
+    return result["content"][0]["text"]
+
+
+async def test_tools_go_through_the_same_registry_pipeline(store, tmp_path):
+    run_id = store.create_run("g", agent="sdk")
+    tools = tools_by_name(store, run_id, tmp_path)
+    ok = await tools["compute_composite"].handler(
+        {"ratings": [{"persona_id": "a", "rating": 8, "weight": 60}, {"persona_id": "b", "rating": 5, "weight": 40}]}
+    )
+    assert '"composite": 6.8' in _text(ok)
+    assert 'trust="untrusted"' in _text(ok)
+    bad = await tools["compute_composite"].handler({"ratings": "nope"})
+    assert bad.get("is_error") is True
+    assert [r["decision"] for r in store.audit_rows(run_id)] == ["allowed", "invalid"]
+
+
+async def test_a_panel_run_by_subagents_can_be_critiqued_over_a2a(store, tmp_path):
+    run_id = store.create_run("g", agent="sdk")
+    critic = FakeCritic()
+    tools = tools_by_name(store, run_id, tmp_path, critic=critic)
+
+    started = json.loads(_text(await tools["start_panel"].handler(PANEL)).split("\n", 1)[1].rsplit("\n", 1)[0])
+    sim_id = started["simulation_id"]
+    for persona in ("cfo", "eng"):
+        await tools["record_turn"].handler(
+            {"simulation_id": sim_id, "persona_id": persona, "phase_index": 2, "candidate_name": None,
+             "content": f"{persona} prefers Option A."}
+        )
+    result = await tools["request_critique"].handler({"simulation_id": sim_id})
+    assert '"ranking"' in _text(result)
+    assert [t["persona_name"] for t in critic.requests[0].transcript] == ["The CFO", "The Engineer"]
+
+
+async def test_record_turn_rejects_unknown_personas(store, tmp_path):
+    run_id = store.create_run("g", agent="sdk")
+    tools = tools_by_name(store, run_id, tmp_path)
+    started = _text(await tools["start_panel"].handler(PANEL))
+    sim_id = started.split('"simulation_id": "')[1].split('"')[0]
+    result = await tools["record_turn"].handler(
+        {"simulation_id": sim_id, "persona_id": "ghost", "phase_index": 0, "candidate_name": "Option A", "content": "hi"}
+    )
+    assert result.get("is_error") is True
+    assert "ghost" in _text(result)

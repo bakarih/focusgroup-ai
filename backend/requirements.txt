@@ -11,3 +11,11 @@ websockets
 pytest
 pytest-asyncio
 httpx
+# Agent layer: bounded, because these APIs changed recently (Agent.to_a2a() was removed in Pydantic AI 2)
+anthropic>=2.5,<3
+pydantic-ai-slim[anthropic]>=2.70,<3
+fasta2a>=2.1.1,<3
+claude-agent-sdk>=0.2.184,<0.3
+# Tracing the Critic server (ADR-0007). Only used when LANGSMITH_TRACING=true.
+opentelemetry-sdk>=1.45,<2
+opentelemetry-exporter-otlp-proto-http>=1.45,<2
