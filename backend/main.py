@@ -5,6 +5,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import simulations, websocket
 from app.mcp_server import mcp_server
+from app.tracing import configure_tracing
+
+# LangChain reads tracing settings from os.environ only; export what backend/.env says (ADR-0007).
+configure_tracing("api")
 
 mcp_asgi_app = mcp_server.streamable_http_app(streamable_http_path="/")
 

@@ -1,3 +1,11 @@
+import os
+
+# Tests never upload traces (ADR-0007). This has to run before app.config is imported:
+# Settings reads the environment once, and environment variables win over backend/.env,
+# so a developer's real LangSmith key in .env can't turn tracing on under pytest.
+os.environ["LANGSMITH_TRACING"] = "false"
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
+
 import re
 from types import SimpleNamespace
 

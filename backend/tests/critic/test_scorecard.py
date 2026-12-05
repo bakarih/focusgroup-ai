@@ -1,0 +1,95 @@
+import pytest
+from pydantic import ValidationError
+
+from app.critic.scorecard import CritiqueRequest, Scorecard
+
+
+def card(names=("Option A", "Option B"), personas=("p1", "p2"), rating=7):
+    return Scorecard.model_validate(
+        {
+            "summary": "A edges B.",
+            "candidates": [
+                {
+                    "candidate_name": name,
+                    "vectors": {"scope_coverage": 7, "corporate_safety": 6, "modern_edge": 8, "storytelling_value": 5},
+                    "persona_ratings": [{"persona_id": p, "rating": rating} for p in personas],
+                    "rationale": "because",
+                }
+                for name in names
+            ],
+        }
+    )
+
+
+def test_valid_scorecard_parses():
+    sc = card()
+    assert [c.candidate_name for c in sc.candidates] == ["Option A", "Option B"]
+
+
+@pytest.mark.parametrize("bad", [0, 11])
+def test_ratings_are_bounded_one_to_ten(bad):
+    with pytest.raises(ValidationError):
+        card(rating=bad)
+
+
+def test_vector_scores_are_bounded():
+    data = card().model_dump()
+    data["candidates"][0]["vectors"]["modern_edge"] = 42
+    with pytest.raises(ValidationError):
+        Scorecard.model_validate(data)
+
+
+def test_problems_against_catches_missing_and_unexpected_candidates():
+    problems = card(names=("Option A", "Option C")).problems_against(["Option A", "Option B"], ["p1", "p2"])
+    assert any("Option B" in p for p in problems)
+    assert any("Option C" in p for p in problems)
+
+
+def test_problems_against_catches_persona_mismatch():
+    problems = card(personas=("p1",)).problems_against(["Option A", "Option B"], ["p1", "p2"])
+    assert any("p2" in p for p in problems)
+
+
+def test_problems_against_is_empty_for_a_matching_card():
+    assert card().problems_against(["Option A", "Option B"], ["p1", "p2"]) == []
+
+
+def _request():
+    return CritiqueRequest(
+        company_context="Test Co",
+        candidates=["Option A", "Option B"],
+        personas=[
+            {"id": "p1", "name": "One", "description": "d"},
+            {"id": "p2", "name": "Two", "description": "d"},
+        ],
+        transcript=[{"persona_name": "One", "phase_index": 2, "candidate_name": None, "content": "A is better."}],
+    )
+
+
+def test_request_round_trips_through_the_prompt_text():
+    req = _request()
+    assert CritiqueRequest.from_prompt(req.to_prompt()) == req
+
+
+def test_from_prompt_returns_none_for_unrelated_text():
+    assert CritiqueRequest.from_prompt("hello") is None
+
+
+def test_from_simulation_budgets_the_transcript():
+    simulation = {
+        "config": {
+            "company_context": "Test Co",
+            "candidates": [{"name": "Option A"}, {"name": "Option B"}],
+            "personas": [{"id": "p1", "name": "One", "description": "d", "weight": 1}],
+        },
+        "turns": [
+            {"persona_name": "One", "phase_index": 0, "candidate_name": "Option A", "content": "x" * 4000, "turn_index": i}
+            for i in range(20)
+        ]
+        + [{"persona_name": "One", "phase_index": 2, "candidate_name": None, "content": "verdict", "turn_index": 20}],
+    }
+    req = CritiqueRequest.from_simulation(simulation, max_transcript_tokens=3000)
+    assert req.candidates == ["Option A", "Option B"]
+    assert req.persona_ids == ["p1"]
+    assert req.transcript[-1]["content"] == "verdict"
+    assert len(req.transcript) < 21
