@@ -6,7 +6,7 @@
 
 ## Context
 
-The hand-rolled loop ([ADR-0001](0001-hand-rolled-agent-loop.md)) shows the mechanism. The Claude Agent SDK (`claude-agent-sdk`, 0.2.184 here) is Claude Code packaged as a library: the agent loop, context management, hooks, subagents, permissions, and sessions, driving a bundled Claude Code CLI as a subprocess. The interview question is "when would you use which?", and the only honest answer comes from having built both.
+The hand-rolled loop ([ADR-0001](0001-hand-rolled-agent-loop.md)) shows the mechanism. The Claude Agent SDK (`claude-agent-sdk`, 0.2.184 here) is Claude Code packaged as a library: the agent loop, context management, hooks, subagents, permissions, and sessions, driving a bundled Claude Code CLI as a subprocess. The question is "when would you use which?", and the only honest answer comes from having built both.
 
 ## Decision
 

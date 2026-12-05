@@ -36,7 +36,7 @@ Built in this order. M0 came first because it was the riskiest dependency.
 2. Drop the stretch goal (tools inside the LangGraph graph).
 3. Shrink M7 to the orchestrator plus one `PreToolUse` hook, with no subagents.
 
-Never cut M1, M2, M3, or the mock interview.
+Never cut M1, M2, or M3.
 
 ## Stretch (not started)
 
