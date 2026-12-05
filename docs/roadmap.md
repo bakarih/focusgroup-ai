@@ -38,6 +38,10 @@ Built in this order. M0 came first because it was the riskiest dependency.
 
 Never cut M1, M2, M3, or the mock interview.
 
+## Product direction (draft)
+
+[docs/positioning.md](positioning.md) is a desk-research brief on who this helps and how to describe it. It is a draft for review, not a decided direction.
+
 ## Stretch (not started)
 
 - Wire the tool registry into the LangGraph executor so the reference graph can call tools too.
