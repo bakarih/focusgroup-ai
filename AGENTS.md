@@ -16,7 +16,7 @@ If a new dependency, boundary, or other load-bearing choice comes up that no ADR
 2. **Docs before code.** New components get an ADR (Status / Context / Decision / Consequences) and an entry in [docs/architecture.md](docs/architecture.md).
 3. **TDD.** Write the failing test, watch it fail, then write the code that passes it.
 4. **Zero-cost tests.** Every test runs against a fake LLM (`tests/conftest.py`, `tests/agent/fakes.py`, Pydantic AI's `TestModel`/`FunctionModel`). No test may need an API key or the network. Real model calls only happen in the smoke scripts under `backend/scripts/`, run by hand.
-5. **Log the lesson.** Each milestone adds an entry to [docs/LEARNING_LOG.md](docs/LEARNING_LOG.md).
+5. **Public docs only.** This repo holds what a user or contributor needs: README, architecture, ADRs, the feature roadmap, setup guides. Business, sales, and personal notes are kept elsewhere and never get committed here.
 
 ## Ground rules
 

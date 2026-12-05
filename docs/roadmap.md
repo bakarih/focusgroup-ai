@@ -26,7 +26,7 @@ Built in this order. M0 came first because it was the riskiest dependency.
 | M5 | Moderator agent: the tools that make the loop useful (run a focus group, compute a composite, request a critique, save a recommendation) | [0001](adr/0001-hand-rolled-agent-loop.md) | Done |
 | M6 | Pydantic AI Critic with a typed `Scorecard`, served over A2A with bearer auth; a client with discovery, timeouts, retries, and re-validation | [0006](adr/0006-a2a-critic-boundary.md) | Done |
 | M7 | Claude Agent SDK orchestrator: persona subagents, `create_sdk_mcp_server` tools, a `PreToolUse` allowlist hook, `/mcp` as an HTTP MCP server, `resume` by session id | [0005](adr/0005-claude-agent-sdk-vs-hand-rolled.md) | Done |
-| M8 | Grounded-answer eval, README, learning log | — | Done |
+| M8 | Grounded-answer eval, README | — | Done |
 | M9 | Paid smoke runs: one hand-rolled moderator run, one SDK run, one live Critic over A2A | — | Not run |
 | M10 | Opt-in LangSmith tracing on every path: `.env` settings reach LangSmith; spans for the hand-rolled Moderator; the SDK orchestrator moved to `ClaudeSDKClient` and traced by LangSmith's integration; the Critic server traced through OpenTelemetry; a guide for operators. Not yet checked against a real LangSmith account (M9) | [0007](adr/0007-opt-in-langsmith-tracing.md) | Done |
 
@@ -37,10 +37,6 @@ Built in this order. M0 came first because it was the riskiest dependency.
 3. Shrink M7 to the orchestrator plus one `PreToolUse` hook, with no subagents.
 
 Never cut M1, M2, M3, or the mock interview.
-
-## Product direction (draft)
-
-[docs/positioning.md](positioning.md) is a desk-research brief on who this helps and how to describe it. It is a draft for review, not a decided direction.
 
 ## Stretch (not started)
 
