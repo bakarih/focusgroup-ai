@@ -1,7 +1,7 @@
 from langchain_core.runnables import RunnableConfig
 
 from app.graph.formatting import format_candidates_list, format_turns
-from app.graph.llm import get_chat_model
+from app.graph.llm import get_chat_model, message_text
 from app.graph.prompts import CROSS_EXAM_PROMPT, EXECUTOR_PROMPT
 from app.models.state import SimulationState
 
@@ -28,7 +28,7 @@ async def _run_turn(state, config, emit, cfg, phase, persona, candidate_name, me
     )
     content = ""
     async for chunk in model.astream(messages):
-        piece = chunk.content or ""
+        piece = message_text(chunk.content)
         content += piece
         if piece:
             await emit(

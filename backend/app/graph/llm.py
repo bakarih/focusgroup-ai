@@ -19,3 +19,19 @@ def get_chat_model(model_name: str | None = None) -> ChatAnthropic:
         max_tokens=2048,
         streaming=True,
     )
+
+
+def message_text(content) -> str:
+    """The plain text of a model reply. Claude can return a string or a list of
+    content blocks (text, thinking, tool use); the graph only wants the text."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    parts = []
+    for block in content:
+        if isinstance(block, str):
+            parts.append(block)
+        elif isinstance(block, dict) and block.get("type") == "text":
+            parts.append(block.get("text") or "")
+    return "".join(parts)
