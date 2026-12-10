@@ -2,7 +2,7 @@
 
 FocusGroup.AI v1 is a LangGraph workflow: Python decides every step and the model never picks a tool. This roadmap adds a real agent layer beside it, built twice (hand-rolled, then on the Claude Agent SDK), with persistence, crash recovery, secure tool calling, context management, and a Critic that runs as a separate agent over A2A.
 
-**Current status: M0–M8 and M10 (tracing on every path) built on `feat/agent-core-a2a`. 216 tests passing with no API key. M9 (paid smoke runs, and the first real LangSmith upload) not run yet.**
+**Current status: M0–M10 built. 222 tests passing with no API key. M9 (paid smoke runs, and the first real LangSmith upload) ran on 2026-12-10: all three paths completed against the real model and their traces reached LangSmith. The runs found two bugs the fake-model tests could not; both are fixed.**
 
 ## The one story across all the frameworks
 
@@ -27,8 +27,8 @@ Built in this order. M0 came first because it was the riskiest dependency.
 | M6 | Pydantic AI Critic with a typed `Scorecard`, served over A2A with bearer auth; a client with discovery, timeouts, retries, and re-validation | [0006](adr/0006-a2a-critic-boundary.md) | Done |
 | M7 | Claude Agent SDK orchestrator: persona subagents, `create_sdk_mcp_server` tools, a `PreToolUse` allowlist hook, `/mcp` as an HTTP MCP server, `resume` by session id | [0005](adr/0005-claude-agent-sdk-vs-hand-rolled.md) | Done |
 | M8 | Grounded-answer eval, README | — | Done |
-| M9 | Paid smoke runs: one hand-rolled moderator run, one SDK run, one live Critic over A2A | — | Not run |
-| M10 | Opt-in LangSmith tracing on every path: `.env` settings reach LangSmith; spans for the hand-rolled Moderator; the SDK orchestrator moved to `ClaudeSDKClient` and traced by LangSmith's integration; the Critic server traced through OpenTelemetry; a guide for operators. Not yet checked against a real LangSmith account (M9) | [0007](adr/0007-opt-in-langsmith-tracing.md) | Done |
+| M9 | Paid smoke runs: one hand-rolled moderator run, one SDK run, one live Critic over A2A. Run on 2026-12-10 for about $1.20 in total. Found and fixed: strict tool schemas carried number and length limits the API rejects; the v1 executor crashed when Claude answered with content blocks instead of a string | — | Done |
+| M10 | Opt-in LangSmith tracing on every path: `.env` settings reach LangSmith; spans for the hand-rolled Moderator; the SDK orchestrator moved to `ClaudeSDKClient` and traced by LangSmith's integration; the Critic server traced through OpenTelemetry; a guide for operators. Checked once against a real LangSmith account in M9 | [0007](adr/0007-opt-in-langsmith-tracing.md) | Done |
 
 ## Cut order if time runs short
 

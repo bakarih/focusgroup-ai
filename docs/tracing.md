@@ -25,7 +25,7 @@ Traces go to the account that owns the API key you set. The project's maintainer
 | The Agent SDK orchestrator (`scripts/smoke_sdk.py`) | One trace per run, named `sdk run`: the conversation, each model turn, each tool call (built-in, `/mcp`, and the local tools), and each persona subagent |
 | The Critic server | One trace per scoring task, named `invoke_agent focusgroup-critic`: each model call, and each retry the output validator forced |
 
-**None of this has been checked against a real LangSmith account yet.** The tests check the spans the code emits, with a fake LangSmith client and a fake Claude Code CLI. Treat your first traced run as the real test and report what you see. How LangSmith draws the Critic's spans is the least certain part.
+**Checked once against a real LangSmith account, on 2026-12-10** (free Developer plan, Azure US region). One hand-rolled Moderator run, one Agent SDK run, and the Critic calls they made all arrived with the names and nesting described here. The v1 simulation was seen as the `LangGraph` subtree of a Moderator run, not as a standalone REST or WebSocket run. One check is a small sample, so report anything that looks different.
 
 ## Turn it on
 
@@ -79,7 +79,7 @@ sdk run                          ours: goal, run_id, resumed; ends with status, 
    └─ ...
 ```
 
-The tests cover the root span, the conversation, model turns, and tool calls. Subagent nesting is LangSmith's own and hasn't been seen on a real run yet.
+The tests cover the root span, the conversation, model turns, and tool calls. Subagent nesting is LangSmith's own; on the real run each persona appeared as an `Agent` span with a `persona-<id>` span under it.
 
 A resumed run (`--resume <run_id>`) is a new trace with `resumed: true` and the same `run_id`.
 
@@ -133,7 +133,7 @@ The Critic uses its own OpenTelemetry tracer provider. If you already run OpenTe
 |---|---|---|
 | `tracing is off: LANGSMITH_TRACING is true but LANGSMITH_API_KEY is missing or still the placeholder` | You copied `.env.example` and didn't replace the key | Paste your key into `backend/.env`, or set `LANGSMITH_TRACING=false` |
 | `python -m app.tracing` says on, but nothing appears in LangSmith | The process was started before you edited `.env`, or you're looking at a different project | Restart the process; check `LANGSMITH_PROJECT` |
-| `401` or `403` errors from LangSmith in the logs | The key is wrong, revoked, or for another region | Make a new key. For the EU region, export `LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com` in your shell (it isn't read from `.env`) |
+| `401` or `403` errors from LangSmith in the logs | The key is wrong, revoked, or for another region | Make a new key, or set the region. The address bar in LangSmith shows your region: `eu.smith.langchain.com` needs `LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com`, and `azure.smith.langchain.com` needs `LANGSMITH_ENDPOINT=https://azure.api.smith.langchain.com`. Export it in your shell (it isn't read from `.env`) |
 | `python -m app.tracing` says off but `.env` says true | A shell variable is overriding `.env` | `echo $LANGSMITH_TRACING $LANGCHAIN_TRACING_V2`, then `unset` it |
 | An SDK run shows `sdk run` with nothing under it | `instrument_agent_sdk()` wasn't called, or a custom `query_fn` bypasses `ClaudeSDKClient` | See "Tracing your own script" |
 | `sdk: tracing setup failed; SDK turns will be untraced` | LangSmith's Agent SDK integration raised, most likely after an upgrade of `langsmith` or `claude-agent-sdk` | The run still works. Report the traceback from the log |
