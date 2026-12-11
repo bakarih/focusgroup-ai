@@ -84,7 +84,71 @@ def test_tool_schema_forbids_extra_properties_and_inlines_refs():
     assert "$ref" not in json.dumps(schema)
     item = schema["properties"]["ratings"]["items"]
     assert item["additionalProperties"] is False
-    assert item["properties"]["rating"]["minimum"] == 1
+
+
+class Limited(ToolInput):
+    rating: float = Field(ge=1, le=10, description="How strong")
+    weight: float = Field(gt=0)
+    title: str = Field(max_length=200)
+    tags: list[str] = Field(min_length=2, max_length=5)
+    maximum: int  # a field that happens to be named like a keyword
+
+
+STRICT_UNSUPPORTED = {
+    "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+    "minLength", "maxLength", "minItems", "maxItems",
+}
+
+
+def _schema_keywords(node, found=None):
+    """Every keyword used in a schema, skipping the names of properties."""
+    found = set() if found is None else found
+    if isinstance(node, dict):
+        for key, value in node.items():
+            found.add(key)
+            if key == "properties":
+                for child in value.values():
+                    _schema_keywords(child, found)
+            else:
+                _schema_keywords(value, found)
+    elif isinstance(node, list):
+        for child in node:
+            _schema_keywords(child, found)
+    return found
+
+
+def test_tool_schema_drops_the_limits_strict_mode_rejects_and_says_them_in_words():
+    """The API answers 400 to a strict tool whose schema has number, length or item
+    limits (found on the first paid run). The model still needs to know them."""
+    schema = tool_schema(Limited)
+    assert not _schema_keywords(schema) & STRICT_UNSUPPORTED
+    props = schema["properties"]
+    assert set(props) == {"rating", "weight", "title", "tags", "maximum"}  # the field named "maximum" survives
+    assert props["rating"]["description"] == "How strong (minimum: 1, maximum: 10)"
+    assert props["weight"]["description"] == "(exclusiveMinimum: 0)"
+    assert props["title"]["description"] == "(maxLength: 200)"
+    assert props["tags"]["description"] == "(minItems: 2, maxItems: 5)"
+
+
+def test_no_moderator_tool_sends_a_limit_strict_mode_rejects(tmp_path):
+    from app.agent.moderator_tools import ALLOWLISTS, build_moderator_registry
+
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports")
+    for definition in reg.definitions(ALLOWLISTS["moderator"]):
+        assert not _schema_keywords(definition["input_schema"]) & STRICT_UNSUPPORTED, definition["name"]
+
+
+async def test_limits_dropped_from_the_schema_are_still_enforced_on_the_call(store):
+    async def ok(args, ctx):
+        return "ran"
+
+    reg = ToolRegistry(audit=store)
+    reg.register(ToolSpec("limited", "Has limits", Limited, ok))
+    run_id = store.create_run("g")
+    bad = {"rating": 11, "weight": 1, "title": "t", "tags": ["a", "b"], "maximum": 1}
+    result = await reg.execute("limited", bad, ctx(store, run_id), {"limited"})
+    assert result.is_error is True
+    assert result.content != "ran"
 
 
 def test_definitions_only_include_allowlisted_tools_sorted_and_strict(store):

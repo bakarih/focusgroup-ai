@@ -84,12 +84,37 @@ def args_digest(args: Any) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+# Limits the API rejects in a strict tool's schema (400 invalid_request_error). They stay
+# in the Pydantic model, which validates every call; the model reads them in the description.
+STRICT_UNSUPPORTED = (
+    "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+    "minLength", "maxLength", "minItems", "maxItems",
+)
+
+
+def _strict_node(node: dict[str, Any]) -> dict[str, Any]:
+    """One schema node the way strict mode accepts it: limits moved into the description."""
+    limits = [f"{key}: {node[key]}" for key in STRICT_UNSUPPORTED if key in node]
+    out = {k: v for k, v in node.items() if k not in STRICT_UNSUPPORTED}
+    if limits:
+        note = f"({', '.join(limits)})"
+        out["description"] = f"{out['description']} {note}" if out.get("description") else note
+    return out
+
+
 def _inline_refs(node: Any, defs: dict[str, Any]) -> Any:
     if isinstance(node, dict):
         if "$ref" in node:
             name = node["$ref"].split("/")[-1]
             return _inline_refs(copy.deepcopy(defs[name]), defs)
-        out = {k: _inline_refs(v, defs) for k, v in node.items() if k != "$defs"}
+        out = {}
+        for key, value in _strict_node(node).items():
+            if key == "$defs":
+                continue
+            if key == "properties":  # its keys are field names, not schema keywords
+                out[key] = {field: _inline_refs(child, defs) for field, child in value.items()}
+            else:
+                out[key] = _inline_refs(value, defs)
         if out.get("type") == "object":
             out.setdefault("properties", {})
             out["additionalProperties"] = False
@@ -100,7 +125,8 @@ def _inline_refs(node: Any, defs: dict[str, Any]) -> Any:
 
 
 def tool_schema(model: type[BaseModel]) -> dict[str, Any]:
-    """JSON schema for a tool's input: refs inlined, no extra properties anywhere."""
+    """JSON schema for a strict tool's input: refs inlined, no extra properties anywhere,
+    and none of the limits strict mode rejects."""
     schema = model.model_json_schema()
     return _inline_refs(schema, schema.get("$defs", {}))
 
