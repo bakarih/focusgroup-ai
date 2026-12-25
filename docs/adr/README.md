@@ -12,3 +12,4 @@ Each ADR records one load-bearing decision: Status / Context / Decision / Conseq
 | [0006](0006-a2a-critic-boundary.md) | The Critic is a separate Pydantic AI agent behind an A2A boundary | Accepted |
 | [0007](0007-opt-in-langsmith-tracing.md) | Opt-in LangSmith tracing on every path; the event log stays the record | Accepted |
 | [0008](0008-checks-and-guards.md) | One checks script for local and CI; a settings deny list and a guard hook for AI assistants | Accepted |
+| [0010](0010-coverage-gate.md) | The backend tests fail below 100% line and branch coverage | Accepted |

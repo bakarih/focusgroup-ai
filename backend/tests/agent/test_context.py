@@ -84,3 +84,21 @@ def test_budget_transcript_keeps_verdicts_and_drops_oldest_early_turns_first():
 def test_budget_transcript_always_keeps_verdicts_even_over_budget():
     verdicts = [_turn(i, 2, "p1", "v" * 4000) for i in range(2)]
     assert len(budget_transcript(verdicts, max_tokens=10)) == 2
+
+
+def test_deterministic_summary_leaves_out_thinking_blocks():
+    messages = [{
+        "role": "assistant",
+        "content": [{"type": "thinking", "thinking": "private", "signature": "s"}, {"type": "text", "text": "Done."}],
+    }]
+    assert deterministic_summary("g", messages) == "- note: Done."
+
+
+def test_deterministic_summary_writes_block_results_as_json():
+    messages = [
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "x", "input": {}}]},
+        {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": [{"type": "text", "text": "A=7.2"}]},
+        ]},
+    ]
+    assert deterministic_summary("g", messages) == '- called x({}) -> ok: [{"type": "text", "text": "A=7.2"}]'

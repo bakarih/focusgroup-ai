@@ -65,7 +65,7 @@ The event log is still the record; a trace is a view of it. The orchestrator (ei
 
 ## Checks and guards ([ADR-0008](adr/0008-checks-and-guards.md))
 
-- `scripts/checks.sh` runs ruff, mypy, pytest, the frontend build and a gitleaks scan. GitHub Actions calls the same script.
+- `scripts/checks.sh` runs ruff, mypy, pytest, the frontend build and a gitleaks scan. GitHub Actions calls the same script. Its pytest check fails below 100% line and branch coverage of the backend ([ADR-0010](adr/0010-coverage-gate.md)).
 - `.claude/settings.json` denies merging, pushing to `main`, and reading `.env` files; `.claude/hooks/guard_bash.py` checks each shell command for the same things, and stops one from overwriting an existing `.env`. It guards against mistakes and is not a security boundary.
 
 ## Running it

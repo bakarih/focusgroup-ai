@@ -41,5 +41,4 @@ async def simulation_ws(websocket: WebSocket, session_id: str) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        if queue in record.subscribers:
-            record.subscribers.remove(queue)
+        record.subscribers.remove(queue)

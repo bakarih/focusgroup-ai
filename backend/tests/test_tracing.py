@@ -171,6 +171,16 @@ def test_the_check_command_reports_the_status_without_the_key(monkeypatch, capsy
     assert "tracing: off" in capsys.readouterr().out
 
 
+def test_the_check_command_runs_as_a_module(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k not in TRACING_VARS}
+    env.update(LANGSMITH_TRACING="false", PYTHONPATH=str(BACKEND))
+    out = subprocess.run(
+        [sys.executable, "-m", "app.tracing"], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60
+    )
+    assert out.returncode == 0, out.stderr
+    assert out.stdout == "tracing: off (LANGSMITH_TRACING is not set to true)\n"
+
+
 # --- span processors ----------------------------------------------------------
 
 

@@ -77,3 +77,20 @@ async def test_a_stream_without_a_result_is_a_failure(store):
     seen = []
     result = await run_sdk("go", store=store, query_fn=fake_query([], seen), options_factory=_options_factory)
     assert result.status == "failed"
+
+
+async def test_an_init_message_without_a_session_id_waits_for_a_later_one(store):
+    script = [SystemMessage(subtype="init", data={}), _result("sess-2")]
+    result = await run_sdk("go", store=store, query_fn=fake_query(script, []), options_factory=_options_factory)
+    assert result.session_id == "sess-2"
+    assert store.get_sdk_session(result.run_id) == "sess-2"
+
+
+@pytest.mark.parametrize("run_id", ["nope", None])
+async def test_resuming_an_unknown_run_is_an_error_and_starts_nothing(store, run_id):
+    seen = []
+    with pytest.raises(KeyError, match=f"no run {run_id!r} to resume"):
+        await run_sdk(None, store=store, run_id=run_id, query_fn=fake_query([], seen),
+                      options_factory=_options_factory)
+    assert seen == []
+    assert store.list_runs() == []

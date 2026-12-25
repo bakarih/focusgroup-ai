@@ -17,3 +17,23 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["fasta2a.*"]
 ignore_missing_imports = true
+
+# The coverage gate (ADR-0010). `scripts/checks.sh pytest` turns it on; plain `pytest` stays quick.
+[tool.coverage.run]
+source = ["app", "main"] # a file no test loads counts as 0%, not as absent
+branch = true
+patch = ["subprocess"] # some tests run the code in a second Python process
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
+include_namespace_packages = true
+# A skipped line needs its reason: `# pragma: no cover -- why`. A bare pragma skips nothing.
+exclude_lines = [
+    '#\s*pragma: no cover -- \S+',
+    'if TYPE_CHECKING:',
+    # A Protocol method: a signature whose whole body is `...`, on one line. Nothing looser: this skips a block.
+    '^[ ]*((async )?def .*|\) -> .*):[ ]*\.\.\.[ ]*$',
+]
+partial_branches = ['#\s*pragma: no branch -- \S+']

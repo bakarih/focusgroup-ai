@@ -1,6 +1,18 @@
+import asyncio
+import json
+
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api import simulations, websocket
+from app.services.session_store import SESSIONS, SessionRecord
 from main import app
+
+# The routes without main.app's lifespan: the MCP session manager it starts can only run once per process.
+api = FastAPI()
+api.include_router(simulations.router)
+api.include_router(websocket.router)
 
 
 def make_tiny_payload() -> dict:
@@ -52,3 +64,105 @@ def test_websocket_streams_full_event_sequence_in_order():
 
     assert first_phase_start < last_phase_complete < scorecard_index
     assert event_types[-1] == "done"
+
+
+def receive_run(client, session_id) -> list[dict]:
+    events = []
+    with client.websocket_connect(f"/ws/simulations/{session_id}") as websocket:
+        while not events or events[-1]["type"] not in ("done", "error"):
+            events.append(websocket.receive_json())
+    return events
+
+
+def websocket_scope(session_id) -> dict:
+    path = f"/ws/simulations/{session_id}"
+    return {"type": "websocket", "path": path, "headers": [], "query_string": b"", "subprotocols": []}
+
+
+async def messages_until_the_server_is_done(session_id) -> list[dict]:
+    """Connect over ASGI and wait for the server's handler to return, as a client that only listens."""
+    sent = []
+
+    async def receive():
+        return {"type": "websocket.connect"}
+
+    async def send(message):
+        sent.append(message)
+
+    await asyncio.wait_for(app(websocket_scope(session_id), receive, send), 1)
+    return sent
+
+
+def events_in(messages: list[dict]) -> list[dict]:
+    return [json.loads(m["text"]) for m in messages if m["type"] == "websocket.send"]
+
+
+async def test_an_unknown_session_gets_an_error_and_then_the_socket_closes():
+    sent = await messages_until_the_server_is_done("nope")
+
+    assert events_in(sent) == [{"type": "error", "message": "session not found"}]
+    assert sent[-1]["type"] == "websocket.close"
+
+
+@pytest.mark.parametrize("last", [{"type": "done"}, {"type": "error", "message": "it broke"}], ids=["done", "error"])
+async def test_connecting_after_the_run_finished_replays_every_event_then_ends(monkeypatch, last):
+    record = SessionRecord("finished", {})
+    record.event_log = [{"type": "session-status", "status": "planning"}, {"type": "phase-planned"}, last]
+    monkeypatch.setitem(SESSIONS, "finished", record)
+
+    sent = await messages_until_the_server_is_done("finished")
+
+    assert sent[0]["type"] == "websocket.accept"
+    assert events_in(sent) == record.event_log
+    assert record.subscribers == []
+
+
+def test_weights_that_already_sum_to_one_are_not_reported_as_normalized():
+    payload = make_tiny_payload()
+    payload["personas"][0]["weight"], payload["personas"][1]["weight"] = 0.6, 0.4
+    with TestClient(api) as client:
+        session_id = client.post("/api/simulations", json=payload).json()["session_id"]
+        events = receive_run(client, session_id)
+    assert events[0] == {"type": "session-status", "status": "planning"}
+    assert "config-normalized" not in [e["type"] for e in events]
+
+
+def test_a_run_that_fails_reports_an_error_event_and_status(monkeypatch):
+    def broken_model(*args, **kwargs):
+        raise RuntimeError("model backend fell over")
+
+    monkeypatch.setattr("app.graph.nodes.planner.get_chat_model", broken_model)
+    with TestClient(api) as client:
+        session_id = client.post("/api/simulations", json=make_tiny_payload()).json()["session_id"]
+        events = receive_run(client, session_id)
+        session = client.get(f"/api/simulations/{session_id}").json()
+
+    assert events[-1] == {"type": "error", "message": "model backend fell over"}
+    assert session["status"] == "error"
+    assert session["state"]["error"] == "model backend fell over"
+
+
+async def test_a_client_that_disconnects_midway_stops_being_a_subscriber(monkeypatch):
+    record = SessionRecord("leaver", {})
+    record.event_log.append({"type": "session-status", "status": "planning"})
+    monkeypatch.setitem(SESSIONS, "leaver", record)
+    sent = []
+    replayed = asyncio.Event()
+
+    async def receive():
+        return {"type": "websocket.connect"}
+
+    async def send(message):
+        if message["type"] == "websocket.send":
+            if sent:
+                raise OSError("client went away")  # what an ASGI server raises once the peer is gone
+            sent.append(message)
+            replayed.set()
+
+    connection = asyncio.create_task(app(websocket_scope("leaver"), receive, send))
+    await asyncio.wait_for(replayed.wait(), 1)
+    assert len(record.subscribers) == 1
+
+    await record.emit({"type": "phase-planned"})
+    await asyncio.wait_for(connection, 1)  # ends cleanly, no exception
+    assert record.subscribers == []

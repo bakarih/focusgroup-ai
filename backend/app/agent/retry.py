@@ -41,4 +41,4 @@ async def retry_async(
             if on_retry is not None:
                 on_retry(attempt, exc, delay)
             await sleep(delay)
-    raise AssertionError("unreachable")  # pragma: no cover
+    raise AssertionError("unreachable")  # pragma: no cover -- the last attempt above returns or raises

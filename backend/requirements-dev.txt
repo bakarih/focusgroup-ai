@@ -2,3 +2,6 @@
 # Development checks (ADR-0008). Bounded: a new release can add rules that fail CI.
 ruff>=0.17,<0.18
 mypy>=2,<3
+# The coverage gate (ADR-0010). coverage 7.10 added the subprocess patch it needs.
+pytest-cov>=7,<8
+coverage>=7.10.6,<8

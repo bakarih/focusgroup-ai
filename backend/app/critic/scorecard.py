@@ -5,7 +5,6 @@ own output against them, and the client validates again on receipt, because
 types don't cross the wire: only JSON does.
 """
 
-import json
 from typing import Annotated
 
 from pydantic import BaseModel, Field
@@ -111,7 +110,3 @@ class CritiqueRequest(BaseModel):
             personas=[PersonaBrief(id=p["id"], name=p["name"], description=p["description"]) for p in config["personas"]],
             transcript=budget_transcript(turns, max_transcript_tokens),
         )
-
-
-def scorecard_json(scorecard: Scorecard) -> str:
-    return json.dumps(scorecard.model_dump(mode="json"))

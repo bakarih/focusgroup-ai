@@ -98,6 +98,13 @@ def test_a_broken_integration_does_not_stop_the_run(pristine_sdk, monkeypatch, c
     assert "untraced" in caplog.text
 
 
+def test_an_integration_that_declines_is_reported_and_does_not_stop_the_run(pristine_sdk, monkeypatch, caplog):
+    monkeypatch.setattr("langsmith.integrations.claude_agent_sdk.configure_claude_agent_sdk", lambda: False)
+    with caplog.at_level(logging.WARNING):
+        assert instrument_agent_sdk(ON) is False
+    assert "could not instrument the Agent SDK" in caplog.text
+
+
 def test_the_smoke_script_instruments_the_sdk_before_it_builds_options():
     source = (BACKEND / "scripts" / "smoke_sdk.py").read_text()
     main = source[source.index("async def main"):]  # past the imports

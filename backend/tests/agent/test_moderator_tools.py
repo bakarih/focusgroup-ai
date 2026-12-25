@@ -57,6 +57,14 @@ def test_weighted_composite_normalizes_weights():
     assert weighted_composite([(8, 3), (5, 2)]) == pytest.approx(6.8)
 
 
+async def test_compute_composite_with_no_ratings_is_a_clear_error(store, tmp_path):
+    run_id = store.create_run("g")
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports")
+    result = await reg.execute("compute_composite", {"ratings": []}, ctx(store, run_id), ALL)
+    assert result.is_error
+    assert "weights must sum to a positive number" in result.content
+
+
 def test_allowlists_follow_least_privilege():
     assert "save_recommendation" in ALLOWLISTS["moderator"]
     assert "save_recommendation" not in ALLOWLISTS["analyst"]
@@ -225,3 +233,45 @@ async def test_injection_inside_a_persona_turn_is_flagged_before_the_model_sees_
     result = await reg.execute("run_focus_group", TINY, ctx(store, run_id), ALL)
     assert result.flagged
     assert result.content.startswith("WARNING:")
+
+
+@pytest.mark.parametrize(
+    "error, message", [("the panel fell over", "the panel fell over"), (None, "the simulation failed")]
+)
+async def test_a_failed_simulation_is_an_error_and_stores_nothing(store, tmp_path, monkeypatch, error, message):
+    import app.agent.moderator_tools as mt
+
+    async def failed(state, emit):
+        return {**state, "status": "error", "error": error}
+
+    monkeypatch.setattr(mt, "run_to_completion", failed)
+    saved = []
+    monkeypatch.setattr(store, "put_artifact", lambda *args: saved.append(args))
+    run_id = store.create_run("g")
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports")
+    result = await reg.execute("run_focus_group", TINY, ctx(store, run_id), ALL)
+    assert result.is_error
+    assert f"run_focus_group failed: {message}" in result.content
+    assert saved == []
+
+
+async def test_run_focus_group_works_without_a_store(tmp_path):
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports")
+    result = await reg.execute("run_focus_group", TINY, ToolContext(run_id="r", tool_use_id="tu_1"), ALL)
+    assert not result.is_error, result.content
+    assert '"preliminary_composites"' in result.content
+
+
+async def test_a_critic_failure_is_a_tool_error_that_names_the_cause(store, tmp_path):
+    class BrokenCritic:
+        async def score(self, request):
+            raise ConnectionError("critic is down")
+
+    run_id = store.create_run("g")
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports", critic=BrokenCritic())
+    sim = await reg.execute("run_focus_group", TINY, ctx(store, run_id, "tu_sim"), ALL)
+    sim_id = sim.content.split('"simulation_id": "')[1].split('"')[0]
+
+    result = await reg.execute("request_critique", {"simulation_id": sim_id}, ctx(store, run_id, "tu_crit"), ALL)
+    assert result.is_error
+    assert "the Critic could not score this run (ConnectionError: critic is down)" in result.content

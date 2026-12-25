@@ -111,3 +111,39 @@ def test_list_runs_newest_first(store):
     a = store.create_run("first")
     b = store.create_run("second")
     assert [r["run_id"] for r in store.list_runs()][:2] == [b, a]
+
+
+def test_append_returns_the_other_writers_event_when_it_loses_the_race(tmp_path):
+    path = tmp_path / "agent.db"
+    store, other = EventStore(path), EventStore(path)
+    run_id = store.create_run("g")
+    theirs = []
+
+    def other_writes_first(statement):  # runs after store's key check, before its insert
+        if statement == "BEGIN IMMEDIATE" and not theirs:
+            theirs.append(other.append(run_id, "tool_started", {"by": "other"}, idempotency_key="k"))
+
+    store._conn.set_trace_callback(other_writes_first)
+    event = store.append(run_id, "tool_started", {"by": "me"}, idempotency_key="k")
+
+    assert event == theirs[0]
+    assert store.events(run_id) == [theirs[0]]
+    assert store.append(run_id, "next", {}).seq == 2  # the losing transaction was closed
+    store.close()
+    other.close()
+
+
+@pytest.mark.parametrize(
+    "kind, payload, key, error",
+    [
+        (None, {}, None, sqlite3.IntegrityError),
+        (None, {}, "k", sqlite3.IntegrityError),  # a key, but no event has it
+        ("x", {"bad": object()}, None, TypeError),
+    ],
+)
+def test_a_failed_append_raises_and_leaves_the_store_usable(store, kind, payload, key, error):
+    run_id = store.create_run("g")
+    with pytest.raises(error):
+        store.append(run_id, kind, payload, idempotency_key=key)
+    assert store.events(run_id) == []
+    assert store.append(run_id, "run_started", {}, idempotency_key=key).seq == 1
