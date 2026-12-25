@@ -29,6 +29,7 @@ Built in this order. M0 came first because it was the riskiest dependency.
 | M8 | Grounded-answer eval, README | — | Done |
 | M9 | Paid smoke runs: one hand-rolled moderator run, one SDK run, one live Critic over A2A. Run on 2026-12-10 for about $1.20 in total. Found and fixed: strict tool schemas carried number and length limits the API rejects; the v1 executor crashed when Claude answered with content blocks instead of a string | — | Done |
 | M10 | Opt-in LangSmith tracing on every path: `.env` settings reach LangSmith; spans for the hand-rolled Moderator; the SDK orchestrator moved to `ClaudeSDKClient` and traced by LangSmith's integration; the Critic server traced through OpenTelemetry; a guide for operators. Checked once against a real LangSmith account in M9 | [0007](adr/0007-opt-in-langsmith-tracing.md) | Done |
+| M12 | Checks and guards: one script for lint, types, tests, frontend build and secret scan, used locally and in CI; Claude settings and a guard hook | [0008](adr/0008-checks-and-guards.md) | Built |
 
 ## Cut order if time runs short
 

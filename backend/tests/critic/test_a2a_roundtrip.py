@@ -3,6 +3,7 @@ JSON-RPC over an in-process HTTP transport, fake (FunctionModel) model."""
 
 import pytest
 
+from app.critic.agent import build_critic_agent
 from app.critic.client import (
     CriticAuthError,
     CriticClient,
@@ -13,7 +14,6 @@ from app.critic.client import (
 )
 from app.critic.scorecard import CritiqueRequest, Scorecard
 from app.critic.server import SKILL_ID, create_app
-from app.critic.agent import build_critic_agent
 from tests.critic.helpers import (
     correct_model,
     failing_then_correct_model,

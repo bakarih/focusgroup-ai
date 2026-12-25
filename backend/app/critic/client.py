@@ -9,7 +9,7 @@ rejections fail fast.
 import asyncio
 import time
 import uuid
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
 
 import httpx
 from fasta2a.client import A2AClient, UnexpectedResponseError

@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main)",
+      "Bash(git push *:main *)",
+      "Bash(git push *refs/heads/main*)",
+      "Read(/backend/.env)",
+      "Read(/backend/.env.local)",
+      "Read(/backend/.env.*.local)",
+      "Read(/frontend/.env)",
+      "Read(/frontend/.env.local)",
+      "Read(/frontend/.env.*.local)",
+      "mcp__ccd_pr__set_auto_merge"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_bash.py\"; [ ! -f \"$f\" ] || exec python3 \"$f\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -202,7 +202,7 @@ def make_request_critique(critic: Critic | None, max_transcript_tokens: int):
             c.candidate_name: weighted_composite([(r.rating, weights[r.persona_id]) for r in c.persona_ratings])
             for c in scorecard.candidates
         }
-        ranked = sorted(composites, key=composites.get, reverse=True)
+        ranked = sorted(composites, key=composites.__getitem__, reverse=True)
         return {
             "simulation_id": args.simulation_id,
             "composites": composites,

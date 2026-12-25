@@ -13,8 +13,9 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Iterable, Protocol
+from typing import Any, Protocol
 
 from langsmith import traceable
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -107,7 +108,7 @@ def _inline_refs(node: Any, defs: dict[str, Any]) -> Any:
         if "$ref" in node:
             name = node["$ref"].split("/")[-1]
             return _inline_refs(copy.deepcopy(defs[name]), defs)
-        out = {}
+        out: dict[str, Any] = {}
         for key, value in _strict_node(node).items():
             if key == "$defs":
                 continue

@@ -63,6 +63,11 @@ Off by default. With `LANGSMITH_TRACING=true` and the operator's own `LANGSMITH_
 
 The event log is still the record; a trace is a view of it. The orchestrator (either one) and the Critic produce separate traces. None of this has been run against a real LangSmith account yet. Setup, privacy, and troubleshooting: [tracing.md](tracing.md).
 
+## Checks and guards ([ADR-0008](adr/0008-checks-and-guards.md))
+
+- `scripts/checks.sh` runs ruff, mypy, pytest, the frontend build and a gitleaks scan. GitHub Actions calls the same script.
+- `.claude/settings.json` denies merging, pushing to `main`, and reading `.env` files; `.claude/hooks/guard_bash.py` checks each shell command for the same things, and stops one from overwriting an existing `.env`. It guards against mistakes and is not a security boundary.
+
 ## Running it
 
 ```bash

@@ -1,0 +1,4 @@
+-r requirements.txt
+# Development checks (ADR-0008). Bounded: a new release can add rules that fail CI.
+ruff>=0.17,<0.18
+mypy>=2,<3

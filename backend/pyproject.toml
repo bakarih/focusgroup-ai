@@ -1,0 +1,19 @@
+# Tool settings only (ADR-0008). pytest is configured in pytest.ini.
+
+[tool.ruff]
+target-version = "py310" # the oldest Python the README supports
+# The code already wraps wider than ruff's 88; without this, import sorting would rewrap it.
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+files = ["app", "main.py"]
+plugins = ["pydantic.mypy"]
+
+# fasta2a ships no type information.
+[[tool.mypy.overrides]]
+module = ["fasta2a.*"]
+ignore_missing_imports = true

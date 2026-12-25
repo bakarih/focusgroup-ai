@@ -41,7 +41,7 @@ def grade_recommendation(memo: str, composites: dict[str, float]) -> GroundingRe
     if name and not checks["names_a_real_candidate"]:
         problems.append(f"recommends {name!r}, which was never scored")
 
-    top = max(composites, key=composites.get) if composites else None
+    top = max(composites, key=composites.__getitem__) if composites else None
     checks["recommends_top_ranked"] = bool(name and top and name.lower() == top.lower())
     if name and top and checks["names_a_real_candidate"] and not checks["recommends_top_ranked"]:
         problems.append(f"recommends {name!r} but {top!r} has the highest composite ({composites[top]})")

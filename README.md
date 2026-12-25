@@ -76,6 +76,16 @@ Run the test suite (no API key required — it runs entirely against a fake LLM)
 pytest
 ```
 
+To run every check CI runs (lint, types, tests, frontend build, secret scan), install the development requirements and the frontend packages once, then use the script from the repo root:
+
+```bash
+pip install -r backend/requirements-dev.txt    # in the same venv
+(cd frontend && npm ci)
+scripts/checks.sh                              # or name some: scripts/checks.sh ruff mypy
+```
+
+The secret scan needs [gitleaks](https://github.com/gitleaks/gitleaks#installing); without it that one check is reported as skipped.
+
 ### 2. Frontend Setup (Node.js & React)
 
 ```bash
@@ -136,7 +146,7 @@ python -m app.agent.cli resume <run_id>                                         
 python -m app.agent.cli show <run_id>                                                     # event log + audit rows
 ```
 
-Every test runs against fake models, with no API key: `pytest` covers the loop, every stop reason, budgets, retries, a real `kill -9` mid-tool and resume, the tool-security pipeline, prompt-injection flagging, context compaction, the Critic over a real A2A server, the SDK hooks and options, the real SDK client against a fake CLI, the spans each path emits, and a grounded-answer eval. The paid end-to-end smoke runs (`scripts/smoke_sdk.py`, `scripts/run_grounded_eval.py`) haven't been run yet. GitHub Actions runs the same suite on every pull request and on pushes to `main` ([tests.yml](.github/workflows/tests.yml)); it has no secrets and never runs the paid scripts.
+Every test runs against fake models, with no API key: `pytest` covers the loop, every stop reason, budgets, retries, a real `kill -9` mid-tool and resume, the tool-security pipeline, prompt-injection flagging, context compaction, the Critic over a real A2A server, the SDK hooks and options, the real SDK client against a fake CLI, the spans each path emits, and a grounded-answer eval. The paid end-to-end smoke runs (`scripts/smoke_sdk.py`, `scripts/run_grounded_eval.py`) haven't been run yet. GitHub Actions runs `scripts/checks.sh` on every pull request and on pushes to `main` ([tests.yml](.github/workflows/tests.yml)): that suite, ruff, mypy, the frontend build and a gitleaks secret scan. It has no secrets and never runs the paid scripts.
 
 Design decisions: [docs/adr/](docs/adr/README.md). Status: [docs/roadmap.md](docs/roadmap.md). Architecture: [docs/architecture.md](docs/architecture.md).
 
