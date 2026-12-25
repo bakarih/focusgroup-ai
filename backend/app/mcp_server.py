@@ -10,7 +10,7 @@ For a live, token-by-token view of a run, use the REST+WebSocket API instead
 
 from mcp.server.mcpserver import Context, MCPServer
 
-from app.examples import load_hiring_tool_example
+from app.examples import load_decision_rehearsal_example, load_hiring_tool_example
 from app.graph.nodes.critic import render_markdown
 from app.models.simulation_config import SimulationConfig
 from app.services.simulation_runner import build_initial_state, run_to_completion
@@ -20,7 +20,9 @@ mcp_server = MCPServer(
     instructions=(
         "Runs a stateful multi-persona focus-group debate (Planner -> Executor -> "
         "Critic) over up to 5 options and up to 5 personas, and returns a weighted "
-        "scorecard. Call get_hiring_tool_example for a ready-to-run example config."
+        "scorecard. For a ready-to-run example config, call get_hiring_tool_example "
+        "(brand names) or get_decision_rehearsal_example (an internal decision "
+        "rehearsed in front of a review committee)."
     ),
 )
 
@@ -69,3 +71,13 @@ async def run_simulation(config: SimulationConfig, ctx: Context | None = None) -
 async def get_hiring_tool_example() -> dict:
     """Return the shipped Spectrum Hire example SimulationConfig, ready to pass to run_simulation."""
     return load_hiring_tool_example()
+
+
+@mcp_server.tool()
+async def get_decision_rehearsal_example() -> dict:
+    """Return the shipped decision-rehearsal SimulationConfig, ready to pass to run_simulation.
+
+    Committee roles debate options for handling a support backlog. It surfaces
+    likely objections to prepare for, not a prediction of what real people will decide.
+    """
+    return load_decision_rehearsal_example()

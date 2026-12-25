@@ -4,7 +4,7 @@ An open-source multi-agent simulation engine built to run intense, realistic foc
 
 This platform allows users to input a core company context and test up to **5 options** against up to **5 stateful AI personas (ICPs)** that fiercely protect their distinct business interests — then produces a weighted numeric scorecard.
 
-The shipped example config evaluates brand names for [Spectrum Hire](https://spectrumhire.ai), a multi-tool AI hiring suite — but nothing about the engine is specific to that scenario. Every company context, option, and persona is just data you supply.
+Two example configs ship with it: brand names for [Spectrum Hire](https://spectrumhire.ai), a multi-tool AI hiring suite, and an internal decision rehearsed in front of a review committee. Nothing about the engine is specific to either scenario. Every company context, option, and persona is just data you supply.
 
 ---
 
@@ -107,16 +107,22 @@ A `SimulationConfig` is just:
 - `candidates` — 2 to **5** options under evaluation.
 - `personas` — 1 to **5** ICPs (Ideal Customer Profiles), each with a `name`, `description`, and a `weight`. Weights don't need to sum to 1 or 100 — they're auto-normalized (e.g. `45/35/20` → `0.45/0.35/0.20`), and a `config-normalized` event reports the conversion.
 
-The "Load hiring-tool example" button in the UI (or `GET /api/examples/hiring-tool`) loads the shipped Spectrum Hire scenario so you can see a full run without writing a config by hand.
+Two shipped examples let you see a full run without writing a config by hand:
+
+- **Brand names:** the "Load hiring-tool example" button in the UI (or `GET /api/examples/hiring-tool`) loads the Spectrum Hire scenario.
+- **Decision rehearsal:** the "Load decision-rehearsal example" button (or `GET /api/examples/decision-rehearsal`) loads an invented software company choosing how to handle a growing support backlog, argued by finance, engineering, customer support, and security/legal roles.
+
+The decision rehearsal surfaces likely objections so you can prepare for them. It does not predict what real people will decide. The four side scores (scope coverage, corporate safety, modern edge, storytelling value) were written for names, so for a decision like this, read the debate, the persona ratings, and the composite instead.
 
 ---
 
 ## 🔌 MCP Support
 
-The simulation engine is exposed as an [MCP](https://modelcontextprotocol.io) server, mounted on the same FastAPI app at `/mcp`, alongside — not instead of — the REST+WebSocket API. Any MCP-aware client (Claude Code, Claude Desktop, etc.) can point at `http://127.0.0.1:8000/mcp` and get two tools:
+The simulation engine is exposed as an [MCP](https://modelcontextprotocol.io) server, mounted on the same FastAPI app at `/mcp`, alongside — not instead of — the REST+WebSocket API. Any MCP-aware client (Claude Code, Claude Desktop, etc.) can point at `http://127.0.0.1:8000/mcp` and get three tools:
 
 - **`run_simulation(config)`** — takes a `SimulationConfig` and blocks until the full three-phase debate finishes, returning the scorecard, its markdown table, and the full turn-by-turn transcript. Progress (phase start/complete, and each persona turn) is reported via MCP progress notifications as the run proceeds.
 - **`get_hiring_tool_example()`** — returns the shipped Spectrum Hire example config, ready to hand straight to `run_simulation`.
+- **`get_decision_rehearsal_example()`** — returns the shipped decision-rehearsal config (a support-backlog proposal in front of a review committee), also ready for `run_simulation`. It surfaces likely objections to prepare for; it does not predict what real people will decide.
 
 This reuses the exact same graph as the REST+WebSocket path (`app/services/simulation_runner.py` is the shared seam) — nothing about the Planner/Executor/Critic logic differs between the two; only how progress is reported does (MCP progress notifications vs. WebSocket events).
 
@@ -146,7 +152,7 @@ python -m app.agent.cli resume <run_id>                                         
 python -m app.agent.cli show <run_id>                                                     # event log + audit rows
 ```
 
-Every test runs against fake models, with no API key: `pytest` covers the loop, every stop reason, budgets, retries, a real `kill -9` mid-tool and resume, the tool-security pipeline, prompt-injection flagging, context compaction, the Critic over a real A2A server, the SDK hooks and options, the real SDK client against a fake CLI, the spans each path emits, and a grounded-answer eval. The paid end-to-end smoke runs (`scripts/smoke_sdk.py`, `scripts/run_grounded_eval.py`) haven't been run yet. GitHub Actions runs `scripts/checks.sh` on every pull request and on pushes to `main` ([tests.yml](.github/workflows/tests.yml)): that suite, ruff, mypy, the frontend build and a gitleaks secret scan. It has no secrets and never runs the paid scripts.
+Every test runs against fake models, with no API key: `pytest` covers the loop, every stop reason, budgets, retries, a real `kill -9` mid-tool and resume, the tool-security pipeline, prompt-injection flagging, context compaction, the Critic over a real A2A server, the SDK hooks and options, the real SDK client against a fake CLI, the spans each path emits, and a grounded-answer eval. The paid smoke runs (the hand-rolled Moderator, the Agent SDK orchestrator, and a live Critic over A2A) were run once, on 2026-12-10. GitHub Actions runs `scripts/checks.sh` on every pull request and on pushes to `main` ([tests.yml](.github/workflows/tests.yml)): that suite, ruff, mypy, the frontend build and a gitleaks secret scan. It has no secrets and never runs the paid scripts.
 
 Design decisions: [docs/adr/](docs/adr/README.md). Status: [docs/roadmap.md](docs/roadmap.md). Architecture: [docs/architecture.md](docs/architecture.md).
 
@@ -174,7 +180,7 @@ Tracing is **off by default**. To turn it on, set `LANGSMITH_TRACING=true` and y
 | Agent SDK orchestrator | Yes: the conversation, each model turn, each tool call, each persona subagent |
 | Critic server | Yes: each scoring task, its model calls, and any retry the output validator forced |
 
-Setup, what each trace shows, privacy, and troubleshooting: **[docs/tracing.md](docs/tracing.md)**. None of this has been run against a real LangSmith account yet.
+Setup, what each trace shows, privacy, and troubleshooting: **[docs/tracing.md](docs/tracing.md)**. It has been checked once against a real LangSmith account, on 2026-12-10, so report anything that looks different.
 
 ---
 
@@ -184,14 +190,14 @@ This is a first open-source drop, intentionally minimal:
 
 - **No auth on the v1 API or `/mcp`.** Anyone who can reach them can start a simulation. (The A2A Critic requires a bearer token.)
 - **No persistence for v1 sessions.** REST/WebSocket session state lives in an in-memory dict — restarting the backend loses them. (Agent-layer runs persist in SQLite and resume after a crash; the Critic's A2A task store is in memory.)
-- **No Docker/CI yet.** Contributions welcome — see below.
+- **No Docker setup yet.** Contributions welcome — see below.
 - A WebSocket client that connects after a session starts replays the full event log first, then streams live; a client that disconnects and reconnects gets the same replay-then-live behavior, but there's no reconnect/backoff logic built into the frontend yet.
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please open an issue or submit a pull request for updates to the graph/state routing, additional evaluation vectors, persistence, auth, CI, or frontend/dashboard enhancements.
+Contributions are welcome! Please open an issue or submit a pull request for updates to the graph/state routing, additional evaluation vectors, persistence, auth, Docker, or frontend/dashboard enhancements.
 
 ## License
 
