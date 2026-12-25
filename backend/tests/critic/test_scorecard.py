@@ -50,6 +50,16 @@ def test_problems_against_catches_persona_mismatch():
     assert any("p2" in p for p in problems)
 
 
+def test_problems_against_catches_a_candidate_scored_twice():
+    problems = card(names=("Option A", "Option A", "Option B")).problems_against(["Option A", "Option B"], ["p1", "p2"])
+    assert problems == ["scored the same candidate more than once"]
+
+
+def test_problems_against_catches_a_rating_from_an_unknown_persona():
+    problems = card(names=("Option A",), personas=("p1", "p9")).problems_against(["Option A"], ["p1"])
+    assert problems == ["'Option A' has ratings from unknown persona(s) ['p9']"]
+
+
 def test_problems_against_is_empty_for_a_matching_card():
     assert card().problems_against(["Option A", "Option B"], ["p1", "p2"]) == []
 
@@ -73,6 +83,11 @@ def test_request_round_trips_through_the_prompt_text():
 
 def test_from_prompt_returns_none_for_unrelated_text():
     assert CritiqueRequest.from_prompt("hello") is None
+
+
+@pytest.mark.parametrize("body", ["not json", '{"company_context": "Test Co"}'])
+def test_from_prompt_returns_none_for_a_broken_request(body):
+    assert CritiqueRequest.from_prompt(f"<critique_request>\n{body}\n</critique_request>") is None
 
 
 def test_from_simulation_budgets_the_transcript():

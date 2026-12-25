@@ -91,3 +91,48 @@ async def test_record_turn_rejects_unknown_personas(store, tmp_path):
     )
     assert result.get("is_error") is True
     assert "ghost" in _text(result)
+
+
+def _panel_id(result):
+    return _text(result).split('"simulation_id": "')[1].split('"')[0]
+
+
+async def test_start_panel_rejects_an_invalid_panel(store, tmp_path):
+    run_id = store.create_run("g", agent="sdk")
+    tools = tools_by_name(store, run_id, tmp_path)
+    result = await tools["start_panel"].handler({**PANEL, "candidates": ["Only One"]})
+    assert result.get("is_error") is True
+    assert "start_panel failed: invalid panel: " in _text(result)
+    assert "at least 2 items" in _text(result)
+
+
+async def test_starting_the_same_panel_again_keeps_its_turns(store, tmp_path):
+    run_id = store.create_run("g", agent="sdk")
+    tools = tools_by_name(store, run_id, tmp_path)
+    sim_id = _panel_id(await tools["start_panel"].handler(PANEL))
+    turn = {"simulation_id": sim_id, "persona_id": "cfo", "phase_index": 0, "candidate_name": "Option A",
+            "content": "first"}
+    await tools["record_turn"].handler(turn)
+
+    assert _panel_id(await tools["start_panel"].handler(PANEL)) == sim_id
+    turns = store.get_artifact(run_id, f"simulation:{sim_id}")["turns"]
+    assert [t["content"] for t in turns] == ["first"]
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"simulation_id": "panel-nope"}, "no panel 'panel-nope'; call start_panel first"),
+        ({"candidate_name": "Option Z"}, "'Option Z' is not one of the candidates ['Option A', 'Option B']"),
+    ],
+)
+async def test_record_turn_rejects_an_unknown_panel_or_candidate(store, tmp_path, change, message):
+    run_id = store.create_run("g", agent="sdk")
+    tools = tools_by_name(store, run_id, tmp_path)
+    sim_id = _panel_id(await tools["start_panel"].handler(PANEL))
+    turn = {"simulation_id": sim_id, "persona_id": "cfo", "phase_index": 0, "candidate_name": "Option A",
+            "content": "hi"}
+    result = await tools["record_turn"].handler({**turn, **change})
+    assert result.get("is_error") is True
+    assert message in _text(result)
+    assert store.get_artifact(run_id, f"simulation:{sim_id}")["turns"] == []

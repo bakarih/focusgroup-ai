@@ -480,6 +480,71 @@ def test_a_check_that_dies_without_a_status_is_a_failure(tmp_path):
     assert re.search(r"^ruff +FAIL$", result.stdout, re.M)
 
 
+def run_gate(tmp_path: Path, **modules: str) -> subprocess.CompletedProcess:
+    """The pytest check on a small project with this repo's settings and one test."""
+    project, env = fake_project(tmp_path)
+    backend = project / "backend"
+    shutil.copy(ROOT / "backend" / "pyproject.toml", backend)
+    (backend / "app").mkdir()
+    for name, body in modules.items():
+        (backend / "app" / f"{name}.py").write_text(body)
+    (backend / "main.py").write_text("")
+    loaded = ", ".join(name for name in modules if name != "never_loaded")
+    (backend / "test_it.py").write_text(f"import main\nfrom app import {loaded}\n\n\ndef test_it():\n    ok.used(1)\n")
+    env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{env['PATH']}"
+    result = run_checks(project, env, "pytest")
+    assert "1 passed" in result.stdout, result.stdout
+    assert not list(backend.glob(".coverage*"))  # its data stays in the script's temporary folder
+    return result
+
+
+# Line 2 always runs. Line 6 never does, and is left out of the count because it says why.
+OK = """def used(x):
+    return x
+
+
+def unused():  # pragma: no cover -- needs a real model
+    return 2
+
+
+class Shape:
+    def area(self) -> int: ...
+    async def draw(
+        self, scale: int
+    ) -> None: ...
+"""
+
+
+def test_coverage_gate_passes_when_every_line_runs_or_says_why_not(tmp_path):
+    result = run_gate(tmp_path, ok=OK)
+    assert result.returncode == 0, result.stdout
+
+
+def test_coverage_gate_names_each_gap(tmp_path):
+    result = run_gate(
+        tmp_path,
+        ok=OK,
+        untested="def f():\n    return 1\n",
+        no_reason="def f():  # pragma: no cover\n    return 1\n",
+        branch="x = 1\nif x:\n    x = 2\nx = 3\n",
+        never_loaded="x = 1\n",
+        # `...` is only left out as the whole body of a method signature.
+        dots="def f(x):\n    try:\n        return int(x)\n    except ValueError: ...\n\n\nf(1)\n",
+        dots_then_code="def f(x):\n    ...\n    return x\n",
+    )
+    assert result.returncode == 1
+    rows = dict(re.findall(r"^app/(\w+)\.py .*?(\d+% .*)$", result.stdout, re.M))
+    assert {name: row.split(None, 1)[1] for name, row in rows.items()} == {
+        "untested": "2",
+        "no_reason": "2",
+        "branch": "2->4",
+        "never_loaded": "1",
+        "dots": "4",
+        "dots_then_code": "2-3",
+    }
+    assert rows["never_loaded"].startswith("0% ")
+
+
 def test_secret_scan_that_fails_without_findings_says_so(tmp_path):
     # gitleaks writes `null`, not `[]`, when a scan errors before finding anything.
     stub = (

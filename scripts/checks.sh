@@ -21,7 +21,15 @@ fi
 
 check_ruff() { cd "$ROOT/backend" && ruff check .; }
 check_mypy() { cd "$ROOT/backend" && mypy; }
-check_pytest() { cd "$ROOT/backend" && pytest -q; }
+# With the coverage gate: under 100% of lines and branches is a failure (ADR-0010).
+check_pytest() {
+  cd "$ROOT/backend" || return 1
+  if ! python -c 'import pytest_cov' 2>/dev/null; then
+    echo "pytest-cov is missing. Run: pip install -r backend/requirements-dev.txt"
+    return 1
+  fi
+  COVERAGE_FILE="$logs/coverage/data" pytest -q --cov --cov-report=term-missing:skip-covered
+}
 
 check_frontend() {
   cd "$ROOT/frontend" || return 1

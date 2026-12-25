@@ -10,7 +10,6 @@
 """
 
 import hashlib
-import json
 import os
 import tempfile
 from pathlib import Path
@@ -120,14 +119,6 @@ class SaveRecommendationInput(ToolInput):
 
 async def get_example_config(args: NoInput, ctx: ToolContext) -> dict:
     return load_hiring_tool_example()
-
-
-def _composites(scorecard_entries: list[dict], personas: list[dict]) -> dict[str, float]:
-    weights = {p["id"]: p["weight"] for p in personas}
-    return {
-        e["candidate_name"]: weighted_composite([(r, weights[pid]) for pid, r in e["persona_ratings"].items() if pid in weights])
-        for e in scorecard_entries
-    }
 
 
 async def run_focus_group(args: RunFocusGroupInput, ctx: ToolContext) -> dict:
@@ -272,7 +263,3 @@ def build_moderator_registry(
         timeout_s=10,
     ))
     return reg
-
-
-def summary_json(value: dict) -> str:
-    return json.dumps(value, indent=2)

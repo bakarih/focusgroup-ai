@@ -23,9 +23,10 @@ If a new dependency, boundary, or other load-bearing choice comes up that no ADR
 Why, and what the guards don't catch: [ADR-0008](docs/adr/0008-checks-and-guards.md).
 
 - **Run `scripts/checks.sh` before saying work is done**, and report what failed or was skipped.
+- **Backend coverage stays at 100%** of lines and branches ([ADR-0010](docs/adr/0010-coverage-gate.md)). Test what a caller can observe; don't write a test only to run a line. The one way out is `# pragma: no cover -- why` (or `no branch`), for code a test can't reach.
 - **Never merge, push to `main`, or enable auto-merge.** Push a branch and open a pull request; the maintainer merges.
 - **Never read `.env` files** (`.env.example` is fine).
-- **Ask first:** changes to `.github/`, `.claude/`, `scripts/checks.sh` or `docs/adr/` need the maintainer's explicit OK.
+- **Ask first:** changes to `.github/`, `.claude/`, `scripts/checks.sh`, `backend/pyproject.toml` or `docs/adr/` need the maintainer's explicit OK.
 
 ## Ground rules
 

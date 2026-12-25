@@ -24,7 +24,7 @@ CANNED = {
 }
 
 
-def make_llm(captured: list, status=200, body=CANNED):
+def make_llm(captured: list, status=200, body=CANNED, **options):
     def handler(request: httpx.Request) -> httpx.Response:
         captured.append(request)
         return httpx.Response(status, json=body)
@@ -32,7 +32,7 @@ def make_llm(captured: list, status=200, body=CANNED):
     client = anthropic.AsyncAnthropic(
         api_key="test-key", max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
     )
-    return AnthropicLLM(model="claude-opus-5-5", effort="medium", client=client)
+    return AnthropicLLM(model="claude-opus-5-5", effort="medium", client=client, **options)
 
 
 async def test_request_shape_has_effort_fallbacks_and_tools():
@@ -80,3 +80,24 @@ async def test_bad_requests_are_not_retryable():
         await llm.create(system="s", messages=[{"role": "user", "content": "hi"}], tools=[])
     except anthropic.APIStatusError as exc:
         assert not is_retryable_api_error(exc)
+
+
+async def test_fallbacks_can_be_turned_off():
+    captured = []
+    llm = make_llm(captured, use_fallbacks=False)
+    await llm.create(system="s", messages=[{"role": "user", "content": "hi"}], tools=[])
+    assert "fallbacks" not in json.loads(captured[0].content)
+    assert FALLBACK_BETA not in captured[0].headers.get("anthropic-beta", "")
+
+
+async def test_count_tokens_sends_the_request_and_returns_the_count():
+    captured = []
+    llm = make_llm(captured, body={"input_tokens": 321})
+    messages = [{"role": "user", "content": "hi"}]
+    tools = [{"name": "t", "description": "d", "input_schema": {"type": "object", "properties": {}}}]
+
+    assert await llm.count_tokens(system="sys", messages=messages, tools=tools) == 321
+    assert captured[0].url.path == "/v1/messages/count_tokens"
+    assert json.loads(captured[0].content) == {
+        "model": "claude-opus-5-5", "system": "sys", "messages": messages, "tools": tools,
+    }

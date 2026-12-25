@@ -2,7 +2,7 @@
 
 FocusGroup.AI v1 is a LangGraph workflow: Python decides every step and the model never picks a tool. This roadmap adds a real agent layer beside it, built twice (hand-rolled, then on the Claude Agent SDK), with persistence, crash recovery, secure tool calling, context management, and a Critic that runs as a separate agent over A2A.
 
-**Current status: M0–M12 built. 447 tests passing with no API key. M9 (paid smoke runs, and the first real LangSmith upload) ran on 2026-12-10: all three paths completed against the real model and their traces reached LangSmith. The runs found two bugs the fake-model tests could not; both are fixed.**
+**Current status: M0–M13 built. 523 tests passing with no API key. M9 (paid smoke runs, and the first real LangSmith upload) ran on 2026-12-10: all three paths completed against the real model and their traces reached LangSmith. The runs found two bugs the fake-model tests could not; both are fixed.**
 
 ## The one story across all the frameworks
 
@@ -31,6 +31,7 @@ Built in this order. M0 came first because it was the riskiest dependency.
 | M10 | Opt-in LangSmith tracing on every path: `.env` settings reach LangSmith; spans for the hand-rolled Moderator; the SDK orchestrator moved to `ClaudeSDKClient` and traced by LangSmith's integration; the Critic server traced through OpenTelemetry; a guide for operators. Checked once against a real LangSmith account in M9 | [0007](adr/0007-opt-in-langsmith-tracing.md) | Done |
 | M11 | Second shipped example: rehearse an internal decision in front of a review committee | — | Built, not run against the real model |
 | M12 | Checks and guards: one script for lint, types, tests, frontend build and secret scan, used locally and in CI; Claude settings and a guard hook | [0008](adr/0008-checks-and-guards.md) | Built |
+| M13 | Coverage gate: the backend tests fail below 100% of lines and branches, and a skipped line must say why | [0010](adr/0010-coverage-gate.md) | Built |
 
 ## Cut order if time runs short
 

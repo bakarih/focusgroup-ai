@@ -8,7 +8,7 @@ from app.agent.context import ContextPolicy
 from app.agent.loop import AgentRunner, Budget
 from app.agent.store import EventStore
 from app.agent.tools import ToolContext, ToolInput, ToolRegistry, ToolSpec
-from tests.agent.fakes import FakeLLM, stop_response, text_response, tool_use_response
+from tests.agent.fakes import FakeLLM, ProcessCrash, stop_response, text_response, tool_use_response
 
 
 class AddInput(ToolInput):
@@ -186,6 +186,13 @@ async def test_tool_use_stop_with_no_tool_blocks_fails(store):
     assert result.status == "failed"
 
 
+async def test_an_unknown_stop_reason_fails_the_run_and_names_it(store):
+    llm = FakeLLM([stop_response("something_new")])
+    result = await make_runner(store, llm).run("go")
+    assert result.status == "failed"
+    assert result.reason == "unexpected stop_reason 'something_new'"
+
+
 # --- budgets: why the loop always terminates -----------------------------------
 
 
@@ -316,3 +323,25 @@ async def test_a_run_writes_a_complete_event_log(store):
     kinds = [e.kind for e in store.events(result.run_id)]
     assert kinds == ["run_started", "llm_response", "tool_started", "tool_completed", "llm_response", "run_completed"]
     assert store.get_run(result.run_id)["status"] == "completed"
+
+
+async def test_resume_after_compaction_sends_the_compacted_history(store):
+    big = "z" * 3000
+    policy = ContextPolicy(max_context_tokens=2000)
+    llm = FakeLLM([
+        tool_use_response([("tu_0", "echo", {"text": big})]),
+        tool_use_response([("tu_1", "echo", {"text": big})]),
+        tool_use_response([("tu_2", "add", {"a": 1, "b": 1})]),
+        ProcessCrash("killed"),
+    ])
+    with pytest.raises(ProcessCrash):
+        await make_runner(store, llm, policy=policy).run("Goal X", run_id="r1")
+    assert "context_compacted" in [e.kind for e in store.events("r1")]
+    before_crash = llm.calls[-1]["messages"]
+    assert "<progress_summary>" in before_crash[0]["content"]
+
+    resumed = FakeLLM([text_response("done")])
+    result = await make_runner(store, resumed, policy=policy).resume("r1")
+
+    assert result.status == "completed"
+    assert resumed.calls[0]["messages"] == before_crash

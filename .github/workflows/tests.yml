@@ -28,10 +28,10 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/requirements*.txt
       - name: Install dependencies
-        run: pip install -r backend/requirements.txt
-      - name: Run tests
+        run: pip install -r backend/requirements-dev.txt
+      - name: Run tests with the coverage gate
         run: scripts/checks.sh pytest
 
   lint:
