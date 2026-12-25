@@ -61,7 +61,7 @@ Off by default. With `LANGSMITH_TRACING=true` and the operator's own `LANGSMITH_
 | Agent SDK orchestrator | A `sdk run` root span with our `run_id`, and LangSmith's Agent SDK integration on `ClaudeSDKClient` for model turns, tool calls, and subagents | `app/sdk_orchestrator/tracing.py`, `runner.py` |
 | Critic server | Pydantic AI's OpenTelemetry spans on the Critic's own tracer provider, uploaded by LangSmith's span processor | `app/critic/tracing.py` |
 
-The event log is still the record; a trace is a view of it. The orchestrator (either one) and the Critic produce separate traces. None of this has been run against a real LangSmith account yet. Setup, privacy, and troubleshooting: [tracing.md](tracing.md).
+The event log is still the record; a trace is a view of it. The orchestrator (either one) and the Critic produce separate traces. Tracing has been checked once against a real LangSmith account, on 2026-12-10. Setup, privacy, and troubleshooting: [tracing.md](tracing.md).
 
 ## Running it
 
