@@ -1,0 +1,38 @@
+{
+  "company_context": "A mid-size software company sells a subscription product to business customers. The support queue has grown steadily for two quarters: first replies that used to take a few hours now often take two days, and renewal conversations are starting to mention it. The team has budget for one significant change this year, and the proposal goes to a review committee before anything is approved.",
+  "framework_description": "Rehearsing an internal decision before the review committee meets: which proposal should we bring to get the support backlog under control? Raise the objections your role would raise, say what evidence you would need, and say what would change your mind.",
+  "candidates": [
+    { "name": "Hire two support agents" },
+    { "name": "Build a self-serve help center" },
+    { "name": "Add automated ticket triage" },
+    { "name": "Spend a quarter fixing top bugs" }
+  ],
+  "personas": [
+    {
+      "id": "finance_lead",
+      "name": "Finance Lead",
+      "description": "Protects the budget and predictable margins. Typically objects to permanent headcount added for a problem that may be temporary, payback periods that are vague or longer than a year, and costs left out of the estimate such as hiring, tooling and maintenance.",
+      "weight": 30
+    },
+    {
+      "id": "engineering_lead",
+      "name": "Engineering Lead",
+      "description": "Protects the product roadmap and the engineers' focus. Typically objects to unplanned work that displaces committed releases, new systems with no named owner after launch, and effort estimates made without the people who would do the work.",
+      "weight": 25
+    },
+    {
+      "id": "customer_support_lead",
+      "name": "Customer Support Lead",
+      "description": "Protects customers waiting for an answer and a team close to burnout. Typically objects to fixes that take months to show results, tools that deflect customers without solving their problem, and plans that assume agents have spare time to write content or train a new system.",
+      "weight": 25
+    },
+    {
+      "id": "security_legal_lead",
+      "name": "Security and Legal Lead",
+      "description": "Protects customer data and the promises made in contracts. Typically objects to sending ticket text to an outside vendor without review, automated replies that could state something binding or wrong, and new access to customer accounts with no audit trail.",
+      "weight": 20
+    }
+  ],
+  "phase1_turns_per_persona": 1,
+  "phase3_rounds": 2
+}

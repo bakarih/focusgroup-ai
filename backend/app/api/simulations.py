@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
-from app.examples import load_hiring_tool_example
+from app.examples import load_decision_rehearsal_example, load_hiring_tool_example
 from app.models.simulation_config import SimulationConfig
 from app.services.session_store import create_session, get_session
 
@@ -28,3 +28,8 @@ async def get_simulation(session_id: str) -> dict:
 @router.get("/api/examples/hiring-tool")
 async def get_hiring_tool_example() -> dict:
     return load_hiring_tool_example()
+
+
+@router.get("/api/examples/decision-rehearsal")
+async def get_decision_rehearsal_example() -> dict:
+    return load_decision_rehearsal_example()

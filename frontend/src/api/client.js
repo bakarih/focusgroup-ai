@@ -14,8 +14,8 @@ export async function createSimulation(config) {
   return response.json()
 }
 
-export async function fetchExampleConfig() {
-  const response = await fetch(`${API_BASE_URL}/api/examples/hiring-tool`)
+export async function fetchExampleConfig(example) {
+  const response = await fetch(`${API_BASE_URL}/api/examples/${example}`)
   if (!response.ok) {
     throw new Error('Failed to fetch example config')
   }

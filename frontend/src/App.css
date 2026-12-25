@@ -107,6 +107,12 @@ button:disabled {
   margin-bottom: 1rem;
 }
 
+.example-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .error-text {
   color: #e0705b;
 }

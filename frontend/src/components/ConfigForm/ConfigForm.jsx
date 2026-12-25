@@ -21,9 +21,9 @@ export function ConfigForm({ onStart }) {
     setConfig((prev) => ({ ...prev, [field]: value }))
   }
 
-  async function loadExample() {
+  async function loadExample(name) {
     try {
-      const example = await fetchExampleConfig()
+      const example = await fetchExampleConfig(name)
       setConfig(example)
       setError(null)
     } catch (err) {
@@ -47,9 +47,18 @@ export function ConfigForm({ onStart }) {
 
   return (
     <form className="config-form" onSubmit={handleSubmit}>
-      <button type="button" className="load-example" onClick={loadExample}>
-        Load hiring-tool example
-      </button>
+      <div className="example-buttons">
+        <button type="button" className="load-example" onClick={() => loadExample('hiring-tool')}>
+          Load hiring-tool example
+        </button>
+        <button
+          type="button"
+          className="load-example"
+          onClick={() => loadExample('decision-rehearsal')}
+        >
+          Load decision-rehearsal example
+        </button>
+      </div>
 
       <label>
         Company context
