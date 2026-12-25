@@ -1,15 +1,17 @@
+from typing import cast
+
 from langchain_core.runnables import RunnableConfig
 
 from app.graph.formatting import format_candidates_list, format_personas_list, format_turns
 from app.graph.llm import get_chat_model
 from app.graph.prompts import CRITIC_PROMPT
 from app.models.scorecard_schema import ScorecardResponseSchema
-from app.models.state import SimulationState
+from app.models.state import ScorecardEntry, SimulationState
 
 VECTOR_KEYS = ["scope_coverage", "corporate_safety", "modern_edge", "storytelling_value"]
 
 
-def render_markdown(scorecard: list[dict]) -> str:
+def render_markdown(scorecard: list[ScorecardEntry]) -> str:
     header = "| Candidate | " + " | ".join(VECTOR_KEYS) + " | Composite |"
     sep = "|---" * (len(VECTOR_KEYS) + 2) + "|"
     rows = []
@@ -26,7 +28,7 @@ async def critic_node(state: SimulationState, config: RunnableConfig) -> Simulat
     structured_model = get_chat_model(cfg.get("model_name")).with_structured_output(
         ScorecardResponseSchema
     )
-    result = await structured_model.ainvoke(
+    response = await structured_model.ainvoke(
         CRITIC_PROMPT.format_messages(
             company_context=cfg["company_context"],
             candidates_list=format_candidates_list(cfg["candidates"]),
@@ -35,7 +37,9 @@ async def critic_node(state: SimulationState, config: RunnableConfig) -> Simulat
         )
     )
 
-    scorecard = []
+    result = cast(ScorecardResponseSchema, response)  # what with_structured_output(schema) returns
+
+    scorecard: list[ScorecardEntry] = []
     for entry in result.candidates:
         composite = sum(
             entry.persona_ratings.get(p["id"], 0) * p["normalized_weight"] for p in cfg["personas"]

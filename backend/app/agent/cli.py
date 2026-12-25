@@ -14,7 +14,7 @@ import argparse
 import asyncio
 import json
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from app.agent.context import ContextPolicy
 from app.agent.llm import AnthropicLLM

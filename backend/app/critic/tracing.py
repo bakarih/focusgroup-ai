@@ -10,7 +10,8 @@ an operator who already runs OpenTelemetry keeps their setup.
 
 import logging
 import os
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from app.tracing import TracingStatus
 
@@ -52,7 +53,7 @@ def critic_instrumentation(
         processor.set_metadata({"agent": "critic"})  # the same key the Moderator's and the SDK's traces carry
         # The provider flushes its queue at interpreter exit, so a clean shutdown loses nothing.
         provider = TracerProvider(resource=Resource.create({"service.name": "focusgroup-critic"}))
-        provider.add_span_processor(processor)
+        provider.add_span_processor(processor)  # type: ignore[arg-type]  # LangSmith's processor has the methods but not the base class
         return InstrumentationSettings(tracer_provider=provider)
     except Exception:
         logger.warning("critic: tracing setup failed; the Critic will run untraced.", exc_info=True)

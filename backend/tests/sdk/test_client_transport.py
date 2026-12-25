@@ -53,7 +53,7 @@ async def test_a_run_through_the_real_client_saves_the_session_and_completes(sto
 
 async def test_resuming_through_the_real_client_sends_the_resume_prompt(store):
     first = FakeCLI([init("sess-7"), RuntimeError("the CLI died")])
-    with pytest.raises(Exception):
+    with pytest.raises(Exception, match="the CLI died"):
         await run_sdk("Pick a name", store=store, run_id="sdk-1", options_factory=options_for(store),
                       query_fn=partial(client_query, transport=first))
     assert store.get_sdk_session("sdk-1") == "sess-7"

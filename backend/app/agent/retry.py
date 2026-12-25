@@ -7,7 +7,8 @@ check the exact delays. The Anthropic client's own retries are turned off
 
 import asyncio
 import random
-from typing import Awaitable, Callable, TypeVar
+from collections.abc import Awaitable, Callable
+from typing import TypeVar
 
 T = TypeVar("T")
 

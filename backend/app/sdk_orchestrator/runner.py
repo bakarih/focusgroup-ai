@@ -9,9 +9,10 @@ The default transport is ClaudeSDKClient, not query(): LangSmith's Agent SDK
 integration traces the client class and can't see query() (ADR-0007).
 """
 
+from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from dataclasses import dataclass
-from typing import Any, AsyncGenerator, Callable
+from typing import Any, cast
 
 from claude_agent_sdk import ClaudeSDKClient, ResultMessage, Transport
 from langsmith import traceable
@@ -85,6 +86,7 @@ async def run_sdk(
         run_id = store.create_run(goal, run_id=run_id, agent="sdk")
     else:
         goal = goal or existing["goal"]
+    run_id = cast(str, run_id)  # set by create_run, or it found the existing run
     resume = store.get_sdk_session(run_id)
     return await _drive(
         goal,

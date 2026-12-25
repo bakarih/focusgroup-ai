@@ -10,8 +10,8 @@ Tracing is a viewer. The SQLite event log is still the record of a run.
 
 import logging
 import os
+from collections.abc import MutableMapping
 from dataclasses import dataclass
-from typing import MutableMapping
 
 from app.config import Settings
 from app.config import settings as default_settings

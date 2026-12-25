@@ -7,9 +7,10 @@ to the API unchanged on the next request (append-only history).
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import anthropic
+from anthropic.types import MessageParam, ToolParam
 from langsmith.wrappers import wrap_anthropic
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -108,6 +109,9 @@ class AnthropicLLM:
     async def count_tokens(self, *, system: str, messages: list[dict], tools: list[dict]) -> int:
         """Exact request size, for calibrating context.estimate_tokens in a paid smoke run."""
         result = await self._client.messages.count_tokens(
-            model=self.model, system=system, messages=messages, tools=tools
+            model=self.model,
+            system=system,
+            messages=cast("list[MessageParam]", messages),
+            tools=cast("list[ToolParam]", tools),
         )
         return result.input_tokens

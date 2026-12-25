@@ -3,14 +3,14 @@ from langchain_core.runnables import RunnableConfig
 from app.graph.formatting import format_candidates_list
 from app.graph.llm import get_chat_model, message_text
 from app.graph.prompts import PLANNER_PROMPT
-from app.models.state import PHASE_NAMES, SimulationState
+from app.models.state import PHASE_NAMES, PhaseDefinition, SimulationState
 
 
 async def planner_node(state: SimulationState, config: RunnableConfig) -> SimulationState:
     emit = config["configurable"]["emit"]
     cfg = state["config"]
 
-    phases = []
+    phases: list[PhaseDefinition] = []
     for i, name in enumerate(PHASE_NAMES):
         model = get_chat_model(cfg.get("model_name"))
         result = await model.ainvoke(
@@ -21,7 +21,7 @@ async def planner_node(state: SimulationState, config: RunnableConfig) -> Simula
                 phase_name=name,
             )
         )
-        phase = {"phase_index": i, "name": name, "guidance": message_text(result.content)}
+        phase: PhaseDefinition = {"phase_index": i, "name": name, "guidance": message_text(result.content)}
         phases.append(phase)
         await emit({"type": "phase-planned", **phase})
 

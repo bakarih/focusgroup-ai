@@ -18,6 +18,15 @@ If a new dependency, boundary, or other load-bearing choice comes up that no ADR
 4. **Zero-cost tests.** Every test runs against a fake LLM (`tests/conftest.py`, `tests/agent/fakes.py`, Pydantic AI's `TestModel`/`FunctionModel`). No test may need an API key or the network. Real model calls only happen in the smoke scripts under `backend/scripts/`, run by hand.
 5. **Public docs only.** This repo holds what a user or contributor needs: README, architecture, ADRs, the feature roadmap, setup guides. Business, sales, and personal notes are kept elsewhere and never get committed here.
 
+## Checks and limits for AI assistants
+
+Why, and what the guards don't catch: [ADR-0008](docs/adr/0008-checks-and-guards.md).
+
+- **Run `scripts/checks.sh` before saying work is done**, and report what failed or was skipped.
+- **Never merge, push to `main`, or enable auto-merge.** Push a branch and open a pull request; the maintainer merges.
+- **Never read `.env` files** (`.env.example` is fine).
+- **Ask first:** changes to `.github/`, `.claude/`, `scripts/checks.sh` or `docs/adr/` need the maintainer's explicit OK.
+
 ## Ground rules
 
 - **Secrets never get committed.** Use `backend/.env` (gitignored).

@@ -52,7 +52,7 @@ def _default_model() -> Model | str:
 
 def build_critic_agent(model: Model | str | None = None, *, instrument=None) -> Agent[None, Scorecard]:
     """`instrument` is Pydantic AI InstrumentationSettings (see app.critic.tracing), or None for no tracing."""
-    agent = Agent(
+    agent: Agent[None, Scorecard] = Agent(
         model or _default_model(),
         output_type=Scorecard,
         instructions=CRITIC_INSTRUCTIONS,

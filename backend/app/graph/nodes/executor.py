@@ -3,7 +3,7 @@ from langchain_core.runnables import RunnableConfig
 from app.graph.formatting import format_candidates_list, format_turns
 from app.graph.llm import get_chat_model, message_text
 from app.graph.prompts import CROSS_EXAM_PROMPT, EXECUTOR_PROMPT
-from app.models.state import SimulationState
+from app.models.state import PersonaTurn, SimulationState
 
 DISAGREE_INSTRUCTION = (
     "Directly reference and challenge specific prior speakers by name where you "
@@ -11,7 +11,7 @@ DISAGREE_INSTRUCTION = (
 )
 
 
-async def _run_turn(state, config, emit, cfg, phase, persona, candidate_name, messages) -> dict:
+async def _run_turn(state, config, emit, cfg, phase, persona, candidate_name, messages) -> PersonaTurn:
     turn_index = len(state["turns"])
     await emit(
         {
@@ -39,7 +39,7 @@ async def _run_turn(state, config, emit, cfg, phase, persona, candidate_name, me
                     "token": piece,
                 }
             )
-    turn = {
+    turn: PersonaTurn = {
         "persona_id": persona["id"],
         "persona_name": persona["name"],
         "phase_index": phase["phase_index"],
@@ -60,7 +60,7 @@ async def executor_node(state: SimulationState, config: RunnableConfig) -> Simul
 
     if phase["phase_index"] < 2:
         for candidate in cfg["candidates"]:
-            prior_for_candidate: list[dict] = []
+            prior_for_candidate: list[PersonaTurn] = []
             for _round in range(cfg.get("phase1_turns_per_persona", 1)):
                 for persona in cfg["personas"]:
                     messages = EXECUTOR_PROMPT.format_messages(

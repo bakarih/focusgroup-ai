@@ -71,7 +71,10 @@ class FakeChatModel:
 def fake_llm(monkeypatch):
     """Every test gets a fake LLM everywhere a node reaches for get_chat_model() —
     no network access or ANTHROPIC_API_KEY is ever required to run this suite."""
-    factory = lambda *args, **kwargs: FakeChatModel()
+
+    def factory(*args, **kwargs):
+        return FakeChatModel()
+
     monkeypatch.setattr("app.graph.nodes.planner.get_chat_model", factory)
     monkeypatch.setattr("app.graph.nodes.executor.get_chat_model", factory)
     monkeypatch.setattr("app.graph.nodes.critic.get_chat_model", factory)

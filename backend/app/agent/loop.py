@@ -11,8 +11,10 @@ from the log and carry on.
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable
+from functools import partial
+from typing import Any
 
 from langsmith import traceable
 
@@ -242,7 +244,7 @@ class AgentRunner:
 
                 step = state.iterations
                 response = await retry_async(
-                    lambda: self._llm.create(system=self._system, messages=state.messages, tools=tools),
+                    partial(self._llm.create, system=self._system, messages=state.messages, tools=tools),
                     attempts=self._retry_attempts,
                     is_retryable=is_retryable_api_error,
                     sleep=self._sleep,

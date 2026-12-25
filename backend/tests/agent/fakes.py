@@ -6,7 +6,8 @@ depend on what the loop sent.
 """
 
 import copy
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from app.agent.llm import LLMResponse
 

@@ -12,7 +12,7 @@ sends them to the Critic over A2A unchanged.
 
 import hashlib
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from claude_agent_sdk import SdkMcpTool, create_sdk_mcp_server, tool
 from pydantic import Field, ValidationError
@@ -146,7 +146,7 @@ def build_local_tools(
     allowlist = registry.names()
 
     def adapter(name: str) -> SdkMcpTool:
-        spec = registry.get(name)
+        spec = cast(ToolSpec, registry.get(name))  # name comes from registry.names()
 
         async def handler(args: dict[str, Any]) -> dict[str, Any]:
             tool_use_id = ledger.take(f"mcp__{LOCAL_SERVER}__{name}", args)

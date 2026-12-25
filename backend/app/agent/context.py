@@ -8,8 +8,9 @@ thinking block is ever replayed after an edit to the prefix it was bound to.
 
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 SUMMARY_RESULT_CHARS = 240
 
@@ -57,7 +58,7 @@ def deterministic_summary(goal: str, messages: list[dict]) -> str:
                 args = json.dumps(block.get("input", {}), default=str)[:120]
                 calls[block["id"]] = f"{block['name']}({args})"
             elif kind == "tool_result":
-                call = calls.get(block.get("tool_use_id"), "tool")
+                call = calls.get(block.get("tool_use_id", ""), "tool")
                 content = block.get("content", "")
                 if not isinstance(content, str):
                     content = json.dumps(content, default=str)
