@@ -28,7 +28,7 @@ The simulation runs through a deterministic state machine managed by LangGraph:
    - *Phase 2: Friction, Safety, and Trust*
    - *Phase 3: The Verdict (Cross-examination debate)*
 2. **Executor Layer:** Runs an iterative loop where each persona reacts to and challenges prior speakers, streaming tokens live over a WebSocket.
-3. **Critic Layer:** Scores every option on 4 vectors plus each persona's overall rating, then computes a weighted composite score in code (never left to the LLM to do the arithmetic) — outputting a structured, markdown-rendered scorecard.
+3. **Critic Layer:** Scores every option on the config's scoring categories (1 to 6; four by default) plus each persona's overall rating, then computes a weighted composite score in code (never left to the LLM to do the arithmetic) — outputting a structured, markdown-rendered scorecard.
 
 ```
 [ SimulationConfig ] ──> [ Planner Node ] ──> [ Executor Node (loops phases 1-3) ] ──> [ Critic Node ] ──> [ Scorecard ]
@@ -108,13 +108,14 @@ A `SimulationConfig` is just:
 - `framework_description` — free text describing what's being evaluated.
 - `candidates` — 2 to **5** options under evaluation.
 - `personas` — 1 to **5** ICPs (Ideal Customer Profiles), each with a `name`, `description`, and a `weight`. Weights don't need to sum to 1 or 100 — they're auto-normalized (e.g. `45/35/20` → `0.45/0.35/0.20`), and a `config-normalized` event reports the conversion.
+- `scoring_categories` — optional: 1 to **6** categories the critic scores every option on, each with an `id` (lowercase letters, digits and underscores, unique), a `label`, and a `description` of what a high score means. The web form has an editor for them. Leave it out for the default four (`scope_coverage`, `corporate_safety`, `modern_edge`, `storytelling_value`), which were written for names. The Moderator and the SDK orchestrator can set them too ([ADR-0009](docs/adr/0009-scoring-categories-per-config.md)).
 
 Two shipped examples let you see a full run without writing a config by hand:
 
 - **Brand names:** the "Load hiring-tool example" button in the UI (or `GET /api/examples/hiring-tool`) loads the Spectrum Hire scenario.
 - **Decision rehearsal:** the "Load decision-rehearsal example" button (or `GET /api/examples/decision-rehearsal`) loads an invented software company choosing how to handle a growing support backlog, argued by finance, engineering, customer support, and security/legal roles.
 
-The decision rehearsal surfaces likely objections so you can prepare for them. It does not predict what real people will decide. The four side scores (scope coverage, corporate safety, modern edge, storytelling value) were written for names, so for a decision like this, read the debate, the persona ratings, and the composite instead.
+The decision rehearsal surfaces likely objections so you can prepare for them. It does not predict what real people will decide. It sets its own scoring categories (feasibility, cost and payback, risk, speed of impact), where 10 is always the good end, so a 10 for risk means low risk.
 
 ---
 
@@ -146,6 +147,8 @@ v1 above is a *workflow*: Python decides every step. The agent layer adds a **Mo
 
 Both hand scoring to the **Critic**: a Pydantic AI agent with a typed, bounded `Scorecard`, served over **A2A** by fasta2a with bearer auth. The orchestrator discovers it by its Agent Card, sends scoring as A2A tasks, and re-validates what comes back.
 
+Upgrade the Critic and the orchestrator together. The contract between them is at version 2.0.0, and the orchestrator refuses a Critic with a different major version before sending it any work. Orchestrators from before 2.0.0 don't check: against a 2.0.0 Critic they fail only after several paid attempts.
+
 ```bash
 cd backend
 CRITIC_A2A_TOKEN=dev-secret uvicorn --factory app.critic.server:create_app --port 8001   # the Critic (needs ANTHROPIC_API_KEY)
@@ -162,12 +165,16 @@ Design decisions: [docs/adr/](docs/adr/README.md). Status: [docs/roadmap.md](doc
 
 ## 📊 Scorecard Structure
 
+One row per option: a 1-10 score for each of the config's scoring categories, then the composite. With the default categories:
+
 | Option | Scope Coverage (1-10) | Corporate Safety (1-10) | Modern Edge (1-10) | Storytelling Value (1-10) | Final Composite Score |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Option A** | *Score* | *Score* | *Score* | *Score* | **Weighted Total** |
 | **Option B** | *Score* | *Score* | *Score* | *Score* | **Weighted Total** |
 
-Composite score = `Σ (persona rating × normalized persona weight)`.
+Composite score = `Σ (persona rating × normalized persona weight)`. The category scores don't enter into it.
+
+In results, each option's `vectors` is keyed by category id, and the markdown table uses the ids as column headers. Category scores can only be compared between runs that use the same categories.
 
 ---
 

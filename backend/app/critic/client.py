@@ -7,6 +7,7 @@ rejections fail fast.
 """
 
 import asyncio
+import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -17,7 +18,7 @@ from langsmith import traceable
 from pydantic import ValidationError
 
 from app.agent.retry import retry_async
-from app.critic.scorecard import CritiqueRequest, Scorecard
+from app.critic.scorecard import CONTRACT_VERSION, CritiqueRequest, Scorecard
 from app.critic.server import CARD_PATH, SKILL_ID
 
 
@@ -62,11 +63,19 @@ def parse_scorecard_artifact(task: dict, request: CritiqueRequest) -> Scorecard:
                     scorecard = Scorecard.model_validate(data["result"])
                 except ValidationError as exc:
                     raise InvalidScorecard(f"artifact does not match the Scorecard schema: {exc}") from exc
-                problems = scorecard.problems_against(request.candidates, request.persona_ids)
+                problems = scorecard.problems_against(
+                    request.candidates, request.persona_ids, request.category_ids
+                )
                 if problems:
                     raise InvalidScorecard("; ".join(problems))
                 return scorecard
     raise InvalidScorecard("the completed task has no Scorecard artifact")
+
+
+def _major(version: object) -> str | None:
+    """The major part of a MAJOR.MINOR.PATCH version, or None if it isn't one."""
+    match = re.fullmatch(r"(\d+)\.\d+\.\d+", version) if isinstance(version, str) else None
+    return match.group(1) if match else None
 
 
 def _trace_critique_request(inputs: dict) -> dict:
@@ -75,6 +84,7 @@ def _trace_critique_request(inputs: dict) -> dict:
     return {
         "candidates": request.candidates,
         "persona_ids": request.persona_ids,
+        "category_ids": request.category_ids,
         "transcript_turns": len(request.transcript),
     }
 
@@ -125,6 +135,12 @@ class CriticClient:
         card = response.json()
         if SKILL_ID not in [s.get("id") for s in card.get("skills") or []]:
             raise CriticDiscoveryError(f"the agent at {self.base_url} does not offer the {SKILL_ID!r} skill")
+        version = card.get("version")
+        if _major(version) != _major(CONTRACT_VERSION):
+            raise CriticDiscoveryError(
+                f"the Critic at {self.base_url} has contract version {version!r}, but this orchestrator "
+                f"needs {CONTRACT_VERSION}. Upgrade the Critic and the orchestrator together."
+            )
         bindings = [i.get("protocolBinding") for i in card.get("supportedInterfaces") or []]
         if "JSONRPC" not in bindings:
             raise CriticDiscoveryError("the agent has no JSON-RPC interface")

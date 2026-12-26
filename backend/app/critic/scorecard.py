@@ -10,6 +10,11 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.agent.context import budget_transcript
+from app.models.simulation_config import DEFAULT_SCORING_CATEGORIES, ScoringCategory
+
+# The contract's version: on the Agent Card, and checked by the client. A new major
+# version means the Critic and the orchestrator have to be upgraded together.
+CONTRACT_VERSION = "2.0.0"
 
 Score = Annotated[int, Field(ge=1, le=10, description="An integer score from 1 to 10")]
 
@@ -17,11 +22,9 @@ REQUEST_OPEN = "<critique_request>"
 REQUEST_CLOSE = "</critique_request>"
 
 
-class VectorScores(BaseModel):
-    scope_coverage: Score
-    corporate_safety: Score
-    modern_edge: Score
-    storytelling_value: Score
+class CategoryScore(BaseModel):
+    category_id: str
+    score: Score
 
 
 class PersonaRating(BaseModel):
@@ -31,7 +34,7 @@ class PersonaRating(BaseModel):
 
 class CandidateScore(BaseModel):
     candidate_name: str
-    vectors: VectorScores
+    vectors: list[CategoryScore]
     persona_ratings: list[PersonaRating]
     rationale: str = Field(description="One or two sentences citing arguments from the transcript")
 
@@ -40,7 +43,9 @@ class Scorecard(BaseModel):
     candidates: list[CandidateScore]
     summary: str
 
-    def problems_against(self, candidates: list[str], persona_ids: list[str]) -> list[str]:
+    def problems_against(
+        self, candidates: list[str], persona_ids: list[str], category_ids: list[str]
+    ) -> list[str]:
         """Everything that makes this scorecard not a scorecard *for this request*."""
         problems: list[str] = []
         got = [c.candidate_name for c in self.candidates]
@@ -60,6 +65,16 @@ class Scorecard(BaseModel):
                 problems.append(f"{c.candidate_name!r} has no rating from persona(s) {missing}")
             if extra:
                 problems.append(f"{c.candidate_name!r} has ratings from unknown persona(s) {extra}")
+            scored = [v.category_id for v in c.vectors]
+            unscored = [i for i in category_ids if i not in scored]
+            unknown = [i for i in scored if i not in category_ids]
+            repeated = sorted({i for i in scored if scored.count(i) > 1})
+            if unscored:
+                problems.append(f"{c.candidate_name!r} has no score for category(ies) {unscored}")
+            if unknown:
+                problems.append(f"{c.candidate_name!r} has scores for unknown category(ies) {unknown}")
+            if repeated:
+                problems.append(f"{c.candidate_name!r} scored category(ies) {repeated} more than once")
         return problems
 
 
@@ -74,10 +89,15 @@ class CritiqueRequest(BaseModel):
     candidates: list[str]
     personas: list[PersonaBrief]
     transcript: list[dict]
+    scoring_categories: list[ScoringCategory]
 
     @property
     def persona_ids(self) -> list[str]:
         return [p.id for p in self.personas]
+
+    @property
+    def category_ids(self) -> list[str]:
+        return [c.id for c in self.scoring_categories]
 
     def to_prompt(self) -> str:
         """A2A text part. (fasta2a's Pydantic AI bridge doesn't accept data parts as input yet.)"""
@@ -109,4 +129,6 @@ class CritiqueRequest(BaseModel):
             candidates=[c["name"] for c in config["candidates"]],
             personas=[PersonaBrief(id=p["id"], name=p["name"], description=p["description"]) for p in config["personas"]],
             transcript=budget_transcript(turns, max_transcript_tokens),
+            # A run saved by an older version has no categories: it was scored on the default four.
+            scoring_categories=config.get("scoring_categories", list(DEFAULT_SCORING_CATEGORIES)),
         )

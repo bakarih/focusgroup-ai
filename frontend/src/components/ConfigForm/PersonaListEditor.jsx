@@ -1,13 +1,7 @@
+import { slugify } from '../../utils/slug.js'
+
 const MIN_PERSONAS = 1
 const MAX_PERSONAS = 5
-
-function slugify(name) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-}
 
 export function PersonaListEditor({ personas, onChange }) {
   const canAdd = personas.length < MAX_PERSONAS

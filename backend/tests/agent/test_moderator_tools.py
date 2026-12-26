@@ -34,7 +34,8 @@ class FakeCritic:
 
     async def score(self, request: CritiqueRequest) -> Scorecard:
         self.requests.append(request)
-        return Scorecard.model_validate(scorecard_args(request.candidates, request.persona_ids))
+        args = scorecard_args(request.candidates, request.persona_ids, category_ids=request.category_ids)
+        return Scorecard.model_validate(args)
 
 
 async def approve(name, args):
@@ -275,3 +276,68 @@ async def test_a_critic_failure_is_a_tool_error_that_names_the_cause(store, tmp_
     result = await reg.execute("request_critique", {"simulation_id": sim_id}, ctx(store, run_id, "tu_crit"), ALL)
     assert result.is_error
     assert "the Critic could not score this run (ConnectionError: critic is down)" in result.content
+
+
+# --- scoring categories (ADR-0009) -------------------------------------------
+
+OWN_CATEGORIES = [{"id": "cost", "label": "Cost", "description": "10 means cheap."},
+                  {"id": "risk_2", "label": "Risk (10 = low)", "description": "10 means low risk."}]
+DEFAULT_IDS = ["scope_coverage", "corporate_safety", "modern_edge", "storytelling_value"]
+
+
+@pytest.mark.parametrize(
+    ("extra", "ids"),
+    [
+        ({}, DEFAULT_IDS),  # a tool call stored before this argument existed, replayed on resume
+        ({"scoring_categories": []}, DEFAULT_IDS),
+        ({"scoring_categories": OWN_CATEGORIES}, ["cost", "risk_2"]),
+    ],
+    ids=["stored call without the argument", "empty list", "own set"],
+)
+async def test_run_focus_group_scores_the_categories_it_is_given(store, tmp_path, extra, ids):
+    run_id = store.create_run("g")
+    critic = FakeCritic()
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports", critic=critic)
+    sim = await reg.execute("run_focus_group", {**TINY, **extra}, ctx(store, run_id, "tu_sim"), ALL)
+    assert not sim.is_error, sim.content
+    sim_id = sim.content.split('"simulation_id": "')[1].split('"')[0]
+
+    stored = store.get_artifact(run_id, f"simulation:{sim_id}")
+    assert [list(e["vectors"]) for e in stored["scorecard"]] == [ids, ids]
+    result = await reg.execute("request_critique", {"simulation_id": sim_id}, ctx(store, run_id, "tu_crit"), ALL)
+    assert not result.is_error, result.content
+    assert critic.requests[0].category_ids == ids
+
+
+@pytest.mark.parametrize(
+    ("categories", "problem"),
+    [
+        ([{"id": "Bad Id", "label": "L", "description": "d"}], "scoring_categories.0.id"),
+        ([{"id": "a", "label": " ", "description": "d"}], "scoring_categories.0.label"),
+        ([OWN_CATEGORIES[0], OWN_CATEGORIES[0]], "used more than once: 'cost'"),
+        ([{"id": f"c{i}", "label": "L", "description": "d"} for i in range(7)], "at most 6 items"),
+    ],
+    ids=["bad id", "blank label", "duplicate", "seven"],
+)
+async def test_run_focus_group_names_what_is_wrong_with_the_categories(store, tmp_path, categories, problem):
+    run_id = store.create_run("g")
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports")
+    result = await reg.execute("run_focus_group", {**TINY, "scoring_categories": categories}, ctx(store, run_id), ALL)
+    assert result.is_error
+    assert "run_focus_group failed: invalid focus-group config: " in result.content
+    assert problem in result.content
+
+
+def test_the_strict_schema_asks_for_categories_and_says_when_and_how_many(tmp_path):
+    reg = build_moderator_registry(reports_dir=tmp_path / "reports")
+    [definition] = [d for d in reg.definitions(ALL) if d["name"] == "run_focus_group"]
+    schema = definition["input_schema"]
+
+    assert "scoring_categories" in schema["required"]  # like every other field
+    field = schema["properties"]["scoring_categories"]
+    assert field["type"] == "array"
+    assert field["items"]["required"] == ["id", "label", "description"]
+    assert field["items"]["additionalProperties"] is False
+    assert "description" not in field["items"]  # a class docstring would be sent to the model
+    for words in ("empty list", "brand or product name", "1 to 6", "lowercase letters, digits and underscores"):
+        assert words in field["description"]

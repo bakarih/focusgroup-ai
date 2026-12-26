@@ -13,9 +13,9 @@ import hashlib
 import os
 import tempfile
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, model_validator
 
 from app.agent.tools import (
     ConfirmFn,
@@ -87,7 +87,45 @@ class PersonaIn(ToolInput):
     weight: float = Field(gt=0, description="Relative importance; auto-normalized")
 
 
-class RunFocusGroupInput(ToolInput):
+# SimulationConfig checks the values, so a bad one is a ToolError that says why.
+# (A comment, not a docstring: Pydantic puts docstrings in the schema the model reads.)
+class CategoryIn(ToolInput):
+    id: str = Field(description="Key of the score: lowercase letters, digits and underscores, unique, e.g. 'cost'")
+    label: str = Field(description="Name shown to people")
+    description: str = Field(description="What a high score means")
+
+
+class CategorizedInput(ToolInput):
+    """A tool that opens a panel, and so says what the critic scores."""
+
+    # No default, so the strict schema requires it like every other field.
+    scoring_categories: list[CategoryIn] = Field(
+        description=(
+            "What the critic scores each option on, besides the persona ratings. Set it when the goal isn't "
+            "choosing a brand or product name: 1 to 6 categories, each with an id (lowercase letters, digits "
+            "and underscores, unique), a label and a description of what a high score means. An empty list "
+            "means the default four, which were written for names."
+        )
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def absent_means_default(cls, data: Any) -> Any:
+        # A call stored before this argument existed is validated again when its run resumes.
+        return {"scoring_categories": [], **data} if isinstance(data, dict) else data
+
+    def category_overrides(self) -> dict[str, Any]:
+        """The SimulationConfig arguments for these categories: none for the default."""
+        if not self.scoring_categories:
+            return {}
+        return {"scoring_categories": [c.model_dump() for c in self.scoring_categories]}
+
+
+def config_problems(exc: ValidationError) -> str:
+    return "; ".join(f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors())
+
+
+class RunFocusGroupInput(CategorizedInput):
     company_context: str
     framework_description: str = Field(description="What is being evaluated")
     candidates: list[str] = Field(description="2 to 5 option names")
@@ -135,10 +173,10 @@ async def run_focus_group(args: RunFocusGroupInput, ctx: ToolContext) -> dict:
             candidates=[{"name": c} for c in args.candidates],
             personas=[p.model_dump() for p in args.personas],
             phase3_rounds=args.phase3_rounds,
+            **args.category_overrides(),
         )
     except ValidationError as exc:
-        problems = "; ".join(f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors())
-        raise ToolError(f"invalid focus-group config: {problems}") from exc
+        raise ToolError(f"invalid focus-group config: {config_problems(exc)}") from exc
 
     async def ignore(event: dict) -> None:
         return None

@@ -2,16 +2,18 @@ import pytest
 from pydantic import ValidationError
 
 from app.critic.scorecard import CritiqueRequest, Scorecard
+from app.models.simulation_config import ScoringCategory
+from tests.critic.helpers import CATEGORIES, CATEGORY_IDS
 
 
-def card(names=("Option A", "Option B"), personas=("p1", "p2"), rating=7):
+def card(names=("Option A", "Option B"), personas=("p1", "p2"), rating=7, categories=CATEGORY_IDS):
     return Scorecard.model_validate(
         {
             "summary": "A edges B.",
             "candidates": [
                 {
                     "candidate_name": name,
-                    "vectors": {"scope_coverage": 7, "corporate_safety": 6, "modern_edge": 8, "storytelling_value": 5},
+                    "vectors": [{"category_id": c, "score": 7} for c in categories],
                     "persona_ratings": [{"persona_id": p, "rating": rating} for p in personas],
                     "rationale": "because",
                 }
@@ -34,40 +36,78 @@ def test_ratings_are_bounded_one_to_ten(bad):
 
 def test_vector_scores_are_bounded():
     data = card().model_dump()
-    data["candidates"][0]["vectors"]["modern_edge"] = 42
+    data["candidates"][0]["vectors"][2]["score"] = 42
     with pytest.raises(ValidationError):
         Scorecard.model_validate(data)
 
 
 def test_problems_against_catches_missing_and_unexpected_candidates():
-    problems = card(names=("Option A", "Option C")).problems_against(["Option A", "Option B"], ["p1", "p2"])
+    problems = card(names=("Option A", "Option C")).problems_against(["Option A", "Option B"], ["p1", "p2"], CATEGORY_IDS)
     assert any("Option B" in p for p in problems)
     assert any("Option C" in p for p in problems)
 
 
 def test_problems_against_catches_persona_mismatch():
-    problems = card(personas=("p1",)).problems_against(["Option A", "Option B"], ["p1", "p2"])
+    problems = card(personas=("p1",)).problems_against(["Option A", "Option B"], ["p1", "p2"], CATEGORY_IDS)
     assert any("p2" in p for p in problems)
 
 
 def test_problems_against_catches_a_candidate_scored_twice():
-    problems = card(names=("Option A", "Option A", "Option B")).problems_against(["Option A", "Option B"], ["p1", "p2"])
+    problems = card(names=("Option A", "Option A", "Option B")).problems_against(["Option A", "Option B"], ["p1", "p2"], CATEGORY_IDS)
     assert problems == ["scored the same candidate more than once"]
 
 
 def test_problems_against_catches_a_rating_from_an_unknown_persona():
-    problems = card(names=("Option A",), personas=("p1", "p9")).problems_against(["Option A"], ["p1"])
+    problems = card(names=("Option A",), personas=("p1", "p9")).problems_against(["Option A"], ["p1"], CATEGORY_IDS)
     assert problems == ["'Option A' has ratings from unknown persona(s) ['p9']"]
 
 
 def test_problems_against_is_empty_for_a_matching_card():
-    assert card().problems_against(["Option A", "Option B"], ["p1", "p2"]) == []
+    assert card().problems_against(["Option A", "Option B"], ["p1", "p2"], CATEGORY_IDS) == []
+
+
+@pytest.mark.parametrize(
+    ("categories", "problem"),
+    [
+        (["cost"], "'Option A' has no score for category(ies) ['risk']"),
+        (["cost", "risk", "vibes"], "'Option A' has scores for unknown category(ies) ['vibes']"),
+        (["cost", "risk", "cost"], "'Option A' scored category(ies) ['cost'] more than once"),
+    ],
+    ids=["missing", "unknown", "duplicated"],
+)
+def test_problems_against_catches_category_mismatch_per_candidate(categories, problem):
+    scorecard = card(categories=categories)
+    problems = scorecard.problems_against(["Option A", "Option B"], ["p1", "p2"], ["cost", "risk"])
+    assert problems == [problem, problem.replace("Option A", "Option B")]
+
+
+def test_a_request_must_say_what_to_score():
+    data = _request().model_dump()
+    del data["scoring_categories"]
+    with pytest.raises(ValidationError):
+        CritiqueRequest.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        ({}, CATEGORY_IDS),  # a run saved by an older version has no categories in its config
+        ({"scoring_categories": [{"id": "cost", "label": "Cost", "description": "cheap"}]}, ["cost"]),
+    ],
+    ids=["saved by an older version", "custom"],
+)
+def test_from_simulation_takes_the_categories_from_the_stored_config(extra, expected):
+    config = {"company_context": "Test Co", "candidates": [{"name": "A"}, {"name": "B"}], "personas": [], **extra}
+    req = CritiqueRequest.from_simulation({"config": config, "turns": []}, max_transcript_tokens=3000)
+    assert [c.id for c in req.scoring_categories] == expected
+    assert all(isinstance(c, ScoringCategory) for c in req.scoring_categories)
 
 
 def _request():
     return CritiqueRequest(
         company_context="Test Co",
         candidates=["Option A", "Option B"],
+        scoring_categories=CATEGORIES,
         personas=[
             {"id": "p1", "name": "One", "description": "d"},
             {"id": "p2", "name": "Two", "description": "d"},

@@ -11,13 +11,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.models.scorecard_schema import VECTOR_KEYS, ScorecardCandidateResult, ScorecardResponseSchema
+from app.models.scorecard_schema import ScorecardCandidateResult, ScorecardResponseSchema
 
 
 class FakeStructuredModel:
     """Fakes with_structured_output(...).ainvoke(...) for the critic node.
 
-    Parses the candidate/persona lists straight out of the rendered prompt text
+    Parses the candidate/persona/category lists straight out of the rendered prompt text
     (rather than hardcoding a scenario) so it works for any SimulationConfig a
     test throws at it.
     """
@@ -40,9 +40,12 @@ class FakeStructuredModel:
         if not persona_ids:
             persona_ids = ["persona_1"]
 
+        listed = human_text.split("Scoring categories (id: label — description):")[1]
+        category_ids = re.findall(r"^- ([a-z0-9_]+): ", listed.split("Full debate transcript:")[0], re.MULTILINE)
+
         results = []
         for i, name in enumerate(candidate_names):
-            vectors = {key: 5 + (i % 3) for key in VECTOR_KEYS}
+            vectors = {key: 5 + (i % 3) for key in category_ids}
             ratings = {pid: 6 + (j % 3) for j, pid in enumerate(persona_ids)}
             results.append(
                 ScorecardCandidateResult(candidate_name=name, vectors=vectors, persona_ratings=ratings)

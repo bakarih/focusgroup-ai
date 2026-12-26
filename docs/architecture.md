@@ -39,6 +39,19 @@ State lives in a `SimulationState` TypedDict that nodes change in place, in an i
              resume      = session id stored in the same SQLite file
 ```
 
+## Scoring categories and the Critic's contract ([ADR-0009](adr/0009-scoring-categories-per-config.md))
+
+`SimulationConfig.scoring_categories` says what the critic scores: 1 to 6 `{id, label, description}`, or the default four when left out. The defaults are defined once, in `app/models/simulation_config.py`. The composite comes only from the persona ratings and weights.
+
+| Where | How the categories are used |
+|---|---|
+| v1 critic node | Listed in the prompt. Every option needs a 1-10 score for every category or the run ends in an `error` event; other categories the model returns are dropped. `vectors` is a dict keyed by id, and `scorecard-ready` also carries `scoring_categories` |
+| A2A request | `CritiqueRequest.scoring_categories`, inside the data tags |
+| A2A scorecard | `vectors` is a list of `{category_id, score}`. The Critic's output validator and the client both require exactly the requested ids |
+| Agent tools | `run_focus_group` and `start_panel` take them; an empty list means the default four |
+
+The contract version (`CONTRACT_VERSION` in `app/critic/scorecard.py`, 2.0.0) is on the Agent Card. The client refuses a different major version at discovery. Clients from before 2.0.0 have no such check, so upgrade the Critic and the orchestrator together.
+
 ## Where state lives now
 
 | State | Where | Survives a restart? |

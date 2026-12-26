@@ -8,6 +8,7 @@ function initialResult() {
     turnsById: {},
     scorecard: null,
     scorecardMarkdown: null,
+    scoringCategories: null,
     weightNormalization: null,
     error: null,
   }
@@ -97,7 +98,12 @@ function applyEvent(prev, event) {
     }
 
     case 'scorecard-ready':
-      return { ...prev, scorecard: event.scorecard, scorecardMarkdown: event.markdown }
+      return {
+        ...prev,
+        scorecard: event.scorecard,
+        scorecardMarkdown: event.markdown,
+        scoringCategories: event.scoring_categories ?? null,
+      }
 
     case 'error':
       return { ...prev, error: event.message, status: 'error' }

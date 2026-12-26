@@ -76,8 +76,8 @@ CRITIC_PROMPT = ChatPromptTemplate.from_messages(
             "system",
             "You are the critic for a multi-agent focus-group simulation. Read the full "
             "debate transcript and score every option under evaluation.\n\n"
-            "For each option, score four vectors from 1-10: scope_coverage, "
-            "corporate_safety, modern_edge, storytelling_value. Then give each persona's "
+            "For each option, give an integer 1-10 score for every scoring category listed "
+            "below, with `vectors` keyed by category id. Then give each persona's "
             "overall 1-10 rating of that option, keyed by the persona's id. Base every "
             "score strictly on the arguments actually made in the transcript.",
         ),
@@ -85,7 +85,8 @@ CRITIC_PROMPT = ChatPromptTemplate.from_messages(
             "human",
             "Company context: {company_context}\n"
             "Options under evaluation: {candidates_list}\n"
-            "Personas (id: name — description): {personas_list}\n\n"
+            "Personas (id: name — description): {personas_list}\n"
+            "Scoring categories (id: label — description):\n{categories_list}\n\n"
             "Full debate transcript:\n{transcript_text}",
         ),
     ]

@@ -73,6 +73,13 @@ body {
   width: 5rem;
 }
 
+.category-row input:nth-child(1) {
+  flex: 1;
+}
+.category-row input:nth-child(2) {
+  flex: 2;
+}
+
 .normalized-hint {
   font-size: 0.85rem;
   color: #9aa2ad;

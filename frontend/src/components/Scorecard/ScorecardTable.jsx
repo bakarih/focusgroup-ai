@@ -1,13 +1,8 @@
-const VECTOR_LABELS = {
-  scope_coverage: 'Scope Coverage',
-  corporate_safety: 'Corporate Safety',
-  modern_edge: 'Modern Edge',
-  storytelling_value: 'Storytelling Value',
-}
+import { scorecardColumns } from '../../utils/scoringCategories.js'
 
-export function ScorecardTable({ scorecard, personas }) {
+export function ScorecardTable({ scorecard, categories, personas }) {
   const sorted = [...scorecard].sort((a, b) => b.composite_score - a.composite_score)
-  const vectorKeys = Object.keys(VECTOR_LABELS)
+  const columns = scorecardColumns(categories, scorecard)
   const personaLabel = (id) => personas.find((p) => p.id === id)?.name || id
 
   return (
@@ -15,8 +10,10 @@ export function ScorecardTable({ scorecard, personas }) {
       <thead>
         <tr>
           <th>Option</th>
-          {vectorKeys.map((key) => (
-            <th key={key}>{VECTOR_LABELS[key]}</th>
+          {columns.map((category) => (
+            <th key={category.id} title={category.description}>
+              {category.label}
+            </th>
           ))}
           {personas.map((p) => (
             <th key={p.id}>{personaLabel(p.id)}</th>
@@ -28,8 +25,8 @@ export function ScorecardTable({ scorecard, personas }) {
         {sorted.map((entry) => (
           <tr key={entry.candidate_name}>
             <td>{entry.candidate_name}</td>
-            {vectorKeys.map((key) => (
-              <td key={key}>{entry.vectors[key]}</td>
+            {columns.map((category) => (
+              <td key={category.id}>{entry.vectors[category.id]}</td>
             ))}
             {personas.map((p) => (
               <td key={p.id}>{entry.persona_ratings[p.id]}</td>

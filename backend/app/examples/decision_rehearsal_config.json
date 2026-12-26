@@ -33,6 +33,28 @@
       "weight": 20
     }
   ],
+  "scoring_categories": [
+    {
+      "id": "feasibility",
+      "label": "Feasibility",
+      "description": "10 means the team can clearly deliver it with the people, budget and time it has."
+    },
+    {
+      "id": "cost_and_payback",
+      "label": "Cost and Payback",
+      "description": "10 means the full cost is low and it pays for itself quickly."
+    },
+    {
+      "id": "risk",
+      "label": "Risk (10 = low)",
+      "description": "10 means little can go wrong for customers, their data or the company, and it is easy to reverse."
+    },
+    {
+      "id": "speed_of_impact",
+      "label": "Speed of Impact",
+      "description": "10 means customers would feel the difference within weeks."
+    }
+  ],
   "phase1_turns_per_persona": 1,
   "phase3_rounds": 2
 }

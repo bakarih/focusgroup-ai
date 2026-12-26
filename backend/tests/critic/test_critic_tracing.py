@@ -25,6 +25,7 @@ async def test_scoring_is_one_span_with_a_summary_of_the_request_and_the_scoreca
     assert span["inputs"] == {
         "candidates": ["Option A", "Option B"],
         "persona_ids": ["p1", "p2"],
+        "category_ids": ["scope_coverage", "corporate_safety", "modern_edge", "storytelling_value"],
         "transcript_turns": 1,
     }
     done = {call.kwargs["run_id"]: call.kwargs for call in ls.update_run.call_args_list}
