@@ -134,6 +134,10 @@ export function useSimulationSocket(sessionId) {
     }
 
     return () => {
+      // Stop listening first: Safari fires an error when a socket is closed before it
+      // has connected, which React's StrictMode does to the first one in development.
+      socket.onmessage = null
+      socket.onerror = null
       socket.close()
       socketRef.current = null
     }

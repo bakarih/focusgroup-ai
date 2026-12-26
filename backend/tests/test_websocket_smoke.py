@@ -93,6 +93,16 @@ async def messages_until_the_server_is_done(session_id) -> list[dict]:
     return sent
 
 
+# Without this, the browser sees a dropped connection. Safari reports that as an error.
+NORMAL_CLOSE = {"type": "websocket.close", "code": 1000, "reason": ""}
+
+
+async def wait_for_a_subscriber(record: SessionRecord) -> None:
+    async with asyncio.timeout(1):
+        while not record.subscribers:
+            await asyncio.sleep(0)
+
+
 def events_in(messages: list[dict]) -> list[dict]:
     return [json.loads(m["text"]) for m in messages if m["type"] == "websocket.send"]
 
@@ -105,7 +115,7 @@ async def test_an_unknown_session_gets_an_error_and_then_the_socket_closes():
 
 
 @pytest.mark.parametrize("last", [{"type": "done"}, {"type": "error", "message": "it broke"}], ids=["done", "error"])
-async def test_connecting_after_the_run_finished_replays_every_event_then_ends(monkeypatch, last):
+async def test_connecting_after_the_run_finished_replays_every_event_then_closes(monkeypatch, last):
     record = SessionRecord("finished", {})
     record.event_log = [{"type": "session-status", "status": "planning"}, {"type": "phase-planned"}, last]
     monkeypatch.setitem(SESSIONS, "finished", record)
@@ -114,6 +124,43 @@ async def test_connecting_after_the_run_finished_replays_every_event_then_ends(m
 
     assert sent[0]["type"] == "websocket.accept"
     assert events_in(sent) == record.event_log
+    assert sent[-1] == NORMAL_CLOSE
+    assert record.subscribers == []
+
+
+@pytest.mark.parametrize("last", [{"type": "done"}, {"type": "error", "message": "it broke"}], ids=["done", "error"])
+async def test_the_socket_closes_when_a_run_being_watched_live_ends(monkeypatch, last):
+    record = SessionRecord("live", {})
+    monkeypatch.setitem(SESSIONS, "live", record)
+
+    connection = asyncio.create_task(messages_until_the_server_is_done("live"))
+    await wait_for_a_subscriber(record)
+    await record.emit({"type": "phase-planned"})
+    await record.emit(last)
+    sent = await connection
+
+    assert events_in(sent) == [{"type": "phase-planned"}, last]
+    assert sent[-1] == NORMAL_CLOSE
+    assert record.subscribers == []
+
+
+async def test_a_client_that_leaves_right_after_the_last_event_causes_no_error(monkeypatch):
+    record = SessionRecord("early-leaver", {})
+    record.event_log = [{"type": "done"}]
+    monkeypatch.setitem(SESSIONS, "early-leaver", record)
+    sent = []
+
+    async def receive():
+        return {"type": "websocket.connect"}
+
+    async def send(message):
+        sent.append(message["type"])
+        if message["type"] == "websocket.close":
+            raise OSError("client went away")
+
+    await asyncio.wait_for(app(websocket_scope("early-leaver"), receive, send), 1)
+
+    assert sent == ["websocket.accept", "websocket.send", "websocket.close"]
     assert record.subscribers == []
 
 
