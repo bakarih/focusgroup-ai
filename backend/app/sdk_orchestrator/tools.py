@@ -18,11 +18,13 @@ from claude_agent_sdk import SdkMcpTool, create_sdk_mcp_server, tool
 from pydantic import Field, ValidationError
 
 from app.agent.moderator_tools import (
+    CategorizedInput,
     ComputeCompositeInput,
     Critic,
     RequestCritiqueInput,
     SaveRecommendationInput,
     compute_composite,
+    config_problems,
     make_request_critique,
     make_save_recommendation,
 )
@@ -49,7 +51,7 @@ class PersonaIn(ToolInput):
     weight: float = Field(gt=0)
 
 
-class StartPanelInput(ToolInput):
+class StartPanelInput(CategorizedInput):
     company_context: str
     framework_description: str
     candidates: list[str]
@@ -71,9 +73,10 @@ async def start_panel(args: StartPanelInput, ctx: ToolContext) -> dict:
             framework_description=args.framework_description,
             candidates=[{"name": c} for c in args.candidates],
             personas=[p.model_dump() for p in args.personas],
+            **args.category_overrides(),
         )
     except ValidationError as exc:
-        raise ToolError(f"invalid panel: {exc.errors()[0]['msg']}") from exc
+        raise ToolError(f"invalid panel: {config_problems(exc)}") from exc
     simulation_id = "panel-" + hashlib.sha256(ctx.idempotency_key.encode()).hexdigest()[:12]
     key = f"simulation:{simulation_id}"
     if ctx.store.get_artifact(ctx.run_id, key) is None:

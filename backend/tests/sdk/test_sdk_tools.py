@@ -25,7 +25,8 @@ class FakeCritic:
 
     async def score(self, request: CritiqueRequest) -> Scorecard:
         self.requests.append(request)
-        return Scorecard.model_validate(scorecard_args(request.candidates, request.persona_ids))
+        args = scorecard_args(request.candidates, request.persona_ids, category_ids=request.category_ids)
+        return Scorecard.model_validate(args)
 
 
 async def approve(name, args):
@@ -136,3 +137,41 @@ async def test_record_turn_rejects_an_unknown_panel_or_candidate(store, tmp_path
     assert result.get("is_error") is True
     assert message in _text(result)
     assert store.get_artifact(run_id, f"simulation:{sim_id}")["turns"] == []
+
+
+OWN_CATEGORIES = [{"id": "cost", "label": "Cost", "description": "10 means cheap."}]
+DEFAULT_IDS = ["scope_coverage", "corporate_safety", "modern_edge", "storytelling_value"]
+
+
+@pytest.mark.parametrize(
+    ("extra", "ids"),
+    [({"scoring_categories": []}, DEFAULT_IDS), ({"scoring_categories": OWN_CATEGORIES}, ["cost"])],
+    ids=["empty list", "own set"],
+)
+async def test_a_panel_is_critiqued_on_the_categories_it_was_opened_with(store, tmp_path, extra, ids):
+    run_id = store.create_run("g", agent="sdk")
+    critic = FakeCritic()
+    tools = tools_by_name(store, run_id, tmp_path, critic=critic)
+    sim_id = _panel_id(await tools["start_panel"].handler({**PANEL, **extra}))
+
+    result = await tools["request_critique"].handler({"simulation_id": sim_id})
+
+    assert not result.get("is_error"), _text(result)
+    assert critic.requests[0].category_ids == ids
+
+
+async def test_start_panel_names_what_is_wrong_with_the_categories(store, tmp_path):
+    run_id = store.create_run("g", agent="sdk")
+    tools = tools_by_name(store, run_id, tmp_path)
+    bad = {**PANEL, "scoring_categories": OWN_CATEGORIES * 2}
+    result = await tools["start_panel"].handler(bad)
+    assert result.get("is_error") is True
+    assert "start_panel failed: invalid panel: scoring_categories: " in _text(result)
+    assert "used more than once: 'cost'" in _text(result)
+
+
+def test_start_panel_asks_for_categories_in_its_schema(store, tmp_path):
+    run_id = store.create_run("g", agent="sdk")
+    schema = tools_by_name(store, run_id, tmp_path)["start_panel"].input_schema
+    assert "scoring_categories" in schema["required"]
+    assert "brand or product name" in schema["properties"]["scoring_categories"]["description"]

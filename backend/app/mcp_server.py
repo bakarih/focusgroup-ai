@@ -62,7 +62,7 @@ async def run_simulation(config: SimulationConfig, ctx: Context | None = None) -
     scorecard = final_state["scorecard"] or []
     return {
         "scorecard": scorecard,
-        "markdown": render_markdown(scorecard),
+        "markdown": render_markdown(scorecard, final_state["config"]["scoring_categories"]),
         "turns": final_state["turns"],
     }
 

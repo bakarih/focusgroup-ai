@@ -17,7 +17,11 @@ from app.critic.server import SKILL_ID
 from tests.critic.helpers import scorecard_args
 from tests.critic.test_a2a_roundtrip import TOKEN, _request
 
-CARD = {"skills": [{"id": SKILL_ID}], "supportedInterfaces": [{"protocolBinding": "JSONRPC"}]}
+CARD = {
+    "version": "2.0.0",
+    "skills": [{"id": SKILL_ID}],
+    "supportedInterfaces": [{"protocolBinding": "JSONRPC"}],
+}
 
 
 def rpc(**body):
@@ -83,6 +87,38 @@ async def test_an_unusable_agent_card_stops_before_any_task_is_sent(card, messag
     with pytest.raises(CriticDiscoveryError, match=message):
         await critic.client().score(_request())
     assert critic.calls == ["card"]
+
+
+@pytest.mark.parametrize(
+    ("version", "shown"),
+    [("1.0.0", "'1.0.0'"), ("3.0.0", "'3.0.0'"), ("two", "'two'"), ("2.0.0junk", "'2.0.0junk'"), (2, "2"), (None, "None")],
+    ids=["older", "newer", "not a version", "trailing text", "not a string", "missing"],
+)
+async def test_a_critic_on_another_contract_version_is_refused_at_discovery(version, shown):
+    card = {k: v for k, v in CARD.items() if k != "version"}
+    critic = FakeCritic(card=(200, card if version is None else {**card, "version": version}))
+    client = critic.client(max_attempts=3)
+
+    with pytest.raises(CriticDiscoveryError) as error:
+        await client.score(_request())
+
+    message = str(error.value)
+    assert f"contract version {shown}" in message and "2.0.0" in message
+    assert "Upgrade the Critic and the orchestrator together" in message
+    assert critic.calls == ["card"]  # no task sent, nothing retried
+    assert client.card is None
+
+
+async def test_an_unrelated_agent_is_reported_as_one_whatever_its_version():
+    critic = FakeCritic(card=(200, {**CARD, "version": "1.0.0", "skills": []}))
+    with pytest.raises(CriticDiscoveryError, match="does not offer the"):
+        await critic.client().discover()
+
+
+@pytest.mark.parametrize("version", ["2.0.1", "2.7.0"])
+async def test_a_different_minor_or_patch_version_is_accepted(version):
+    critic = FakeCritic(card=(200, {**CARD, "version": version}))
+    assert (await critic.client().discover())["version"] == version
 
 
 async def test_a_working_task_is_polled_until_it_completes():

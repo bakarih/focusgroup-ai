@@ -2,7 +2,7 @@
 
 FocusGroup.AI v1 is a LangGraph workflow: Python decides every step and the model never picks a tool. This roadmap adds a real agent layer beside it, built twice (hand-rolled, then on the Claude Agent SDK), with persistence, crash recovery, secure tool calling, context management, and a Critic that runs as a separate agent over A2A.
 
-**Current status: M0–M13 built. 523 tests passing with no API key. M9 (paid smoke runs, and the first real LangSmith upload) ran on 2026-12-10: all three paths completed against the real model and their traces reached LangSmith. The runs found two bugs the fake-model tests could not; both are fixed.**
+**Current status: M0–M14 built. 587 tests passing with no API key. M9 (paid smoke runs, and the first real LangSmith upload) ran on 2026-12-10: all three paths completed against the real model and their traces reached LangSmith. The runs found two bugs the fake-model tests could not; both are fixed.**
 
 ## The one story across all the frameworks
 
@@ -32,6 +32,7 @@ Built in this order. M0 came first because it was the riskiest dependency.
 | M11 | Second shipped example: rehearse an internal decision in front of a review committee | — | Built, not run against the real model |
 | M12 | Checks and guards: one script for lint, types, tests, frontend build and secret scan, used locally and in CI; Claude settings and a guard hook | [0008](adr/0008-checks-and-guards.md) | Built |
 | M13 | Coverage gate: the backend tests fail below 100% of lines and branches, and a skipped line must say why | [0010](adr/0010-coverage-gate.md) | Built |
+| M14 | Scoring categories per config, used by the v1 critic, the A2A Critic (contract 2.0.0, upgrade it and the orchestrator together) and the agent tools; the decision-rehearsal example sets its own | [0009](adr/0009-scoring-categories-per-config.md) | Built, not run against the real model |
 
 ## Cut order if time runs short
 

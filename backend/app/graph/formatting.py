@@ -12,6 +12,10 @@ def format_personas_list(personas: list[dict]) -> str:
     return "; ".join(f"{p['id']}: {p['name']} — {p['description']}" for p in personas)
 
 
+def format_categories_list(categories: list[dict]) -> str:
+    return "\n".join(f"- {c['id']}: {c['label']} — {c['description']}" for c in categories)
+
+
 def format_turns(turns: list[PersonaTurn]) -> str:
     if not turns:
         return "(none yet)"

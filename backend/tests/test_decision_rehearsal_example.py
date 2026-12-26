@@ -74,3 +74,16 @@ async def test_full_simulation_scores_every_option_with_every_persona():
     assert {e["candidate_name"] for e in scorecard} == {c.name for c in config.candidates}
     for entry in scorecard:
         assert set(entry["persona_ratings"]) == {p.id for p in config.personas}
+
+
+def test_example_scores_a_decision_not_a_name():
+    categories = load_config().scoring_categories
+
+    assert [c.id for c in categories] == ["feasibility", "cost_and_payback", "risk", "speed_of_impact"]
+    labels = {c.id: c.label for c in categories}
+    assert labels["risk"] == "Risk (10 = low)"  # 10 is the good end here too, and the heading says so
+    assert all(c.description.startswith("10 means") for c in categories)
+
+
+def test_the_naming_example_keeps_the_default_categories():
+    assert "scoring_categories" not in examples.load_hiring_tool_example()

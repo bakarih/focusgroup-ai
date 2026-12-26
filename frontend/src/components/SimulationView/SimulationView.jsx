@@ -21,7 +21,11 @@ export function SimulationView({ sessionId, personas }) {
       {result.scorecard && (
         <section className="scorecard-section">
           <h3>Final Scorecard</h3>
-          <ScorecardTable scorecard={result.scorecard} personas={personas} />
+          <ScorecardTable
+            scorecard={result.scorecard}
+            categories={result.scoringCategories}
+            personas={personas}
+          />
         </section>
       )}
     </div>

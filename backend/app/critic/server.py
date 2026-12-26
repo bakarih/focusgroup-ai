@@ -17,6 +17,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.config import settings
 from app.critic.agent import build_critic_agent
+from app.critic.scorecard import CONTRACT_VERSION
 from app.critic.tracing import critic_instrumentation
 from app.tracing import configure_tracing
 
@@ -64,7 +65,7 @@ def create_app(agent=None, token: str | None = None, url: str | None = None):
         agent,
         name="FocusGroup Critic",
         url=url or settings.critic_a2a_url,
-        version="1.0.0",
+        version=CONTRACT_VERSION,
         description="Scores a focus-group debate transcript into a typed, validated Scorecard.",
         skills=[
             Skill(
@@ -72,7 +73,7 @@ def create_app(agent=None, token: str | None = None, url: str | None = None):
                 name="Score a focus group",
                 description=(
                     "Input: a <critique_request> JSON block (company context, candidates, personas, "
-                    "transcript). Output: a Scorecard as a data artifact {'result': Scorecard}."
+                    "transcript, scoring categories). Output: a Scorecard as a data artifact {'result': Scorecard}."
                 ),
                 tags=["evaluation", "scoring", "focus-group"],
                 input_modes=["text/plain"],

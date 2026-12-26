@@ -1,7 +1,6 @@
 import pytest
 
 from app.graph.build_graph import build_graph
-from app.models.scorecard_schema import VECTOR_KEYS
 from app.models.simulation_config import SimulationConfig
 
 
@@ -62,7 +61,7 @@ async def test_graph_runs_end_to_end_and_produces_scorecard():
 
     normalized = {p.id: p.normalized_weight for p in config.personas}
     for entry in scorecard:
-        assert set(entry["vectors"].keys()) == set(VECTOR_KEYS)
+        assert set(entry["vectors"].keys()) == {c.id for c in config.scoring_categories}
         expected_composite = round(
             sum(entry["persona_ratings"][pid] * weight for pid, weight in normalized.items()), 2
         )

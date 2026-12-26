@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { createSimulation, fetchExampleConfig } from '../../api/client.js'
+import { toRequestConfig } from '../../utils/scoringCategories.js'
 import { CandidateListEditor } from './CandidateListEditor.jsx'
 import { PersonaListEditor } from './PersonaListEditor.jsx'
+import { ScoringCategoryListEditor } from './ScoringCategoryListEditor.jsx'
 
 const EMPTY_CONFIG = {
   company_context: '',
@@ -36,7 +38,7 @@ export function ConfigForm({ onStart }) {
     setSubmitting(true)
     setError(null)
     try {
-      const { session_id: sessionId } = await createSimulation(config)
+      const { session_id: sessionId } = await createSimulation(toRequestConfig(config))
       onStart(config, sessionId)
     } catch (err) {
       setError(err.message)
@@ -86,6 +88,11 @@ export function ConfigForm({ onStart }) {
       <PersonaListEditor
         personas={config.personas}
         onChange={(personas) => updateField('personas', personas)}
+      />
+
+      <ScoringCategoryListEditor
+        categories={config.scoring_categories ?? []}
+        onChange={(categories) => updateField('scoring_categories', categories)}
       />
 
       {error && <p className="error-text">{error}</p>}
