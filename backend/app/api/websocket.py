@@ -30,14 +30,14 @@ async def simulation_ws(websocket: WebSocket, session_id: str) -> None:
         for event in replay:
             await websocket.send_json(event)
 
-        if replay and replay[-1]["type"] in TERMINAL_EVENT_TYPES:
-            return
-
-        while True:
+        finished = bool(replay) and replay[-1]["type"] in TERMINAL_EVENT_TYPES
+        while not finished:
             event = await queue.get()
             await websocket.send_json(event)
-            if event.get("type") in TERMINAL_EVENT_TYPES:
-                break
+            finished = event["type"] in TERMINAL_EVENT_TYPES
+
+        # Returning without this drops the connection, which Safari reports as an error.
+        await websocket.close()
     except WebSocketDisconnect:
         pass
     finally:
